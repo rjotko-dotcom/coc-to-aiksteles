@@ -319,7 +319,7 @@ const rezimai = () => ({ zingsniais: $("m-zingsniais").checked, bandymas: $("m-b
 async function masinos(tyliai = false) {
   try {
     const r = await api(`v/masinos?bandymas=${$("m-bandymas").checked ? 1 : 0}`);
-    $("excel-vardas").textContent = r.excel_pavadinimas; $("excel-kelias").textContent = r.excel;
+    $("excel-vardas").textContent = r.excel_pavadinimas; $("excel-kelias").textContent = r.excel; $("excel-chip").title = r.excel; $("excel-menu-kelias").textContent = r.excel;
     M.eilutes = r.eilutes; M.klaida = r.klaida;
     piestiLentele();
     const paruosta = M.eilutes.filter((e) => ["paruosta", "perspejimas"].includes(e.zyma)).length;

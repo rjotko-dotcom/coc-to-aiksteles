@@ -125,6 +125,8 @@ h4 { margin: 22px 0 10px; font-size: 13px; color: var(--ink2); font-weight: 600;
 .btn:active { transform: translateY(1px); }
 .btn.primary { background: linear-gradient(180deg, var(--accent2), var(--accent)); border-color: transparent; color: #fff; box-shadow: 0 6px 18px rgba(229,25,63,.28); }
 .btn.primary:hover { filter: brightness(1.08); }
+.btn.soft { background: rgba(229,25,63,.12); border-color: rgba(229,25,63,.3); color: #ff9aab; }
+.btn.soft:hover { background: rgba(229,25,63,.2); color: #ffc2cc; }
 .btn.danger { background: var(--bad-bg); border-color: rgba(248,113,113,.3); color: var(--bad); }
 .btn.ghost { background: transparent; border-color: var(--stroke); }
 .btn.sm { height: 31px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; }
@@ -177,17 +179,17 @@ h4 { margin: 22px 0 10px; font-size: 13px; color: var(--ink2); font-weight: 600;
 
 /* --- Mašinos --- */
 .excel-box { position: relative; display: flex; gap: 8px; align-items: center; }
-.excel-chip { display: flex; align-items: center; gap: 11px; height: 46px; padding: 0 12px 0 7px; border-radius: 13px; background: var(--glass); border: 1px solid var(--stroke);
+.excel-chip { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px 0 7px; border-radius: 13px; background: var(--glass); border: 1px solid var(--stroke);
   cursor: pointer; text-align: left; max-width: 460px; transition: .15s; }
 .excel-chip:hover { background: rgba(255,255,255,.07); border-color: var(--stroke2); }
-.xl { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: rgba(52,211,153,.12); color: var(--ok); flex: none; }
+.xl { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: rgba(52,211,153,.12); color: var(--ok); flex: none; }
 .xl svg { width: 18px; height: 18px; }
 .xl-t { display: flex; flex-direction: column; min-width: 0; }
 .xl-t b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.xl-t small { color: var(--muted); font-size: 11.5px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xl-t small { display: none; color: var(--muted); font-size: 11.5px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .excel-chip > svg { width: 16px; height: 16px; color: var(--muted); }
-.btn.icon-only { width: 46px; height: 46px; padding: 0; justify-content: center; border-radius: 13px; }
-.menu { position: absolute; right: 54px; top: 52px; z-index: 15; min-width: 230px; padding: 6px; border-radius: 13px; background: #18181f; border: 1px solid var(--stroke2); box-shadow: 0 18px 40px rgba(0,0,0,.5); }
+.btn.icon-only { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 11px; }
+.menu { position: absolute; top: 42px; left: 0; z-index: 15; min-width: 230px; padding: 6px; border-radius: 13px; background: #18181f; border: 1px solid var(--stroke2); box-shadow: 0 18px 40px rgba(0,0,0,.5); }
 .menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: none; cursor: pointer; font-size: 13.5px; text-align: left; }
 .menu button:hover { background: rgba(255,255,255,.07); }
 .question { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 14px; border-radius: var(--r);
@@ -211,7 +213,7 @@ h4 { margin: 22px 0 10px; font-size: 13px; color: var(--ink2); font-weight: 600;
 .sw input:checked + span::after { transform: translateX(14px); }
 .selection { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border-radius: 14px; background: var(--info-bg); border: 1px solid rgba(147,197,253,.25); }
 .selection b { margin-right: 6px; font-size: 13px; color: var(--info); }
-.work { display: grid; grid-template-columns: 1fr 340px; gap: 14px; height: calc(100vh - 250px); min-height: 360px; }
+.work { display: grid; grid-template-columns: 1fr 340px; gap: 14px; height: calc(100vh - 170px); min-height: 360px; }
 .table-card, .log-card { background: var(--glass); border: 1px solid var(--stroke); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column; }
 .table-wrap { overflow: auto; flex: 1; position: relative; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -235,7 +237,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
 .log p.klaida { color: var(--bad); } .log p.gerai { color: var(--ok); } .log p.zingsnis { color: var(--muted); }
 
 /* --- PDI --- */
-.g-pdi { grid-template-columns: 1.5fr 1fr; height: calc(100vh - 120px); min-height: 460px; }
+.g-pdi { grid-template-columns: 1.5fr 1fr; height: calc(100vh - 54px); min-height: 460px; }
 .g-pdi > .card { display: flex; flex-direction: column; min-height: 0; }
 .g-pdi textarea { flex: 1; min-height: 160px; resize: none; }
 .g-pdi .files { flex: 1; overflow: auto; max-height: none; }
@@ -244,7 +246,8 @@ input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
 .pdi-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--stroke); margin-top: 12px; font-size: 12px; color: var(--muted); }
 textarea { width: 100%; min-height: 300px; resize: vertical; border-radius: 14px; border: 1px solid var(--stroke2); background: rgba(0,0,0,.25);
   color: var(--ink); font: 13px/1.7 var(--mono); padding: 14px; outline: none; }
-textarea:focus, .in:focus { border-color: rgba(229,25,63,.55); box-shadow: 0 0 0 3px rgba(229,25,63,.15); }
+textarea:focus, .in:focus { border-color: rgba(255,255,255,.22); }
+textarea:focus-visible, .in:focus-visible { outline: none; }
 .pdi-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
 .pdi-stats div { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--stroke); }
 .pdi-stats b { display: block; font: 650 22px/1.1 var(--display); } .pdi-stats b.accent { color: var(--accent2); }
@@ -326,3 +329,4 @@ select.in { padding-right: 8px; } select.in option { background: #16161c; }
 .vin-files button:hover { background: rgba(255,255,255,.09); } .vin-files svg { width: 14px; height: 14px; }
 .vin-list button { display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; cursor: pointer; font-size: 13.5px; text-align: left; }
 .vin-list button:hover { background: rgba(255,255,255,.06); } .vin-list .mono { color: #fff; }
+.menu-path { margin: 2px 4px 6px; padding: 4px 6px 8px; font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--stroke); word-break: break-all; }
