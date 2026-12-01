@@ -864,7 +864,7 @@ function renderCard(record) {
   card.innerHTML = cardHtml(record);
   if (field) {
     const input = card.querySelector(`[data-field="${field}"]`);
-    input.focus();
+    input.focus({ preventScroll: true });
     try { input.setSelectionRange(caret, caret); } catch { /* ne teksto laukas */ }
   }
 }
@@ -982,7 +982,7 @@ async function confirmRecord(id, quiet = false) {
   if (!quiet) {
     render();
     if (next) document.getElementById(`r-${next}-vin`)?.focus();
-    else $("q").focus();
+    else $("q").focus({ preventScroll: true });
   }
   return true;
 }
@@ -2363,7 +2363,7 @@ function openGive(ids) {
   $("g-to").value = "";
   $("g-note").value = "";
   $("give").showModal();
-  $("g-to").focus();
+  $("g-to").focus({ preventScroll: true });
 }
 
 async function give() {
@@ -3157,10 +3157,20 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "/" && !typing) { event.preventDefault(); focusSearch(); }
 });
 
+/** Eilutė į matomą vietą – slenkamas tik sąrašas (scrollIntoView paslinktų ir visą langą į šoną). */
+function rodytiEilute(row) {
+  const wrap = row?.closest(".rows-wrap");
+  if (!wrap) return;
+  const r = row.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+  const behavior = reduceMotion() ? "auto" : "smooth";
+  if (r.top < w.top) wrap.scrollBy({ top: r.top - w.top, behavior });
+  else if (r.bottom > w.bottom) wrap.scrollBy({ top: r.bottom - w.bottom, behavior });
+}
+
 function focusSearch() {
   $("sidebar").classList.remove("open");
   window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
-  $("q").focus();
+  $("q").focus({ preventScroll: true });
   $("q").select();
 }
 
@@ -3277,7 +3287,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     const next = ids[Math.max(0, Math.min(ids.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))];
     setStage(next);
-    document.querySelector(`#rows [data-row="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+    rodytiEilute(document.querySelector(`#rows [data-row="${CSS.escape(next)}"]`));
     return;
   }
   if (!stageId) return;

@@ -568,7 +568,7 @@ body { background: radial-gradient(120% 90% at 30% 0%, #222225, #141416 70%); ov
 .shell {
   --skew: -14deg;
   position: relative; height: calc(100vh - 40px); min-height: 620px; margin: 20px; border-radius: 26px;
-  background: #111113; overflow: hidden; display: grid; grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
+  background: #111113; overflow: hidden; overflow: clip; display: grid; grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
   box-shadow: 0 50px 90px -50px #000, inset 0 0 0 1px rgba(255, 255, 255, .045);
 }
 
