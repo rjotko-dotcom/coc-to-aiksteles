@@ -242,3 +242,69 @@ test("nežinomas pavadinimas neliečiamas", () => {
     { ocrUsed: true });
   assert.equal(data.commercial_name, "NISSAN TEKNA SPORT");
 });
+
+test("tipo patvirtinimas randamas ir suliejus žodžius (tikras X-Trail OCR)", () => {
+  const data = parseCocText([
+    "0.10. Vehicle identification number ：JN1T33TB7U0062538",
+    "Conforms in allrespects to thetype describedin approvale13*2018/858*00293*07grantedon",
+    "26/05/2025 and can be permanently registered in Member States having right hand traffic and",
+  ].join("\n"));
+  assert.equal(data.approval_number, "e13*2018/858*00293*07");
+  assert.equal(data.approval_date, "26.05.2025");
+});
+
+test("0.2 tipas/variantas/versija – ir kai OCR iškraipo pavadinimus", async () => {
+  const { parseCocText, tvvComplete } = await import("../js/coc.js");
+  const tvv = (text) => parseCocText(`0.1. Make :NISSAN\n${text}\n0.2.1. Commercial name :NISSAN X-TRAIL`).type_variant_version;
+  assert.equal(tvv("0.2. Type ：T33\nVariant ：B\nVersion ：B20"), "T33/B/B20");
+  assert.equal(tvv("0.2. Type ：K15\nVariant ：NBE\nVension A3CEA8J50000"), "K15/NBE/A3CEA8J50000");
+  assert.equal(tvv("0.2. Type ：ZE2\nVarlant A\nVersicn : A02"), "ZE2/A/A02");
+  assert.equal(tvv("0.2. Type: J12 Variant: A Version: D1"), "J12/A/D1");
+  assert.equal(tvv("0.2. Type ：T33\nVariant ：B"), "T33/B");
+  assert.equal(tvvComplete("T33/B/B20"), true);
+  assert.equal(tvvComplete("T33/B"), false);
+  assert.equal(tvvComplete("T33/B/"), false);
+  assert.equal(tvvComplete(""), false);
+});
+
+test("Citroën (Stellantis) CoC: be tarpo po numerio, iškraipyti žodžiai", async () => {
+  const { parseCocText } = await import("../js/coc.js");
+  const data = parseCocText([
+    "0.1. Make (Trade name of the manufacturer) :CITROEN",
+    "0.2. Type :E", "Variant D", "Version ：YHZ3-12E4CE",
+    "0.2.1.Commercial name(s) Berlingo",
+    "0.10.Vehicleidentification number ：VR7EDYHZ0TJ880530",
+    "conformsinallrespectsto the type describedin approvale2*2007/46*0625*39issucdon19/06/2026andcanbe",
+    "40. Colorof thevehicle ：grecn",
+  ].join("\n"), { ocrUsed: true });
+  assert.equal(data.make, "CITROEN");
+  assert.equal(data.type_variant_version, "E/D/YHZ3-12E4CE");
+  assert.equal(data.commercial_name, "Berlingo");
+  assert.equal(data.vin, "VR7EDYHZ0TJ880530");
+  assert.equal(data.approval_number, "e2*2007/46*0625*39");
+  assert.equal(data.approval_date, "19.06.2026");
+  assert.equal(data.colour, "ŽALIA");
+});
+
+test("Hyundai CoC: „- Variant“, sulipę pavadinimo žodžiai be dvitaškio", async () => {
+  const { parseCocText } = await import("../js/coc.js");
+  const data = parseCocText([
+    "0.1.Make（Tradenameofmanufacturer): HYUNDAI", "0.2.Type: SX2E", "-Variant : F5E22", "-Version: E11BZ1",
+    "0.2.1.Commercialname（s) KONA,KAUAI", "approval e4*2018/858*00168*04", "granted on 31.03.2026and",
+    "0.10.Vehicleidentificationnumber: TMAH881A9VJ099845",
+  ].join("\n"), { ocrUsed: true });
+  assert.equal(data.make, "HYUNDAI");
+  assert.equal(data.type_variant_version, "SX2E/F5E22/E11BZ1");
+  assert.equal(data.commercial_name, "KONA, KAUAI");
+  assert.equal(data.vin, "TMAH881A9VJ099845");
+  assert.equal(data.approval_number, "e4*2018/858*00168*04");
+  assert.equal(data.approval_date, "31.03.2026");
+});
+
+test("„0.1l.“ (OCR vietoj 0.11) – ne markė; data niekada nėra markė", async () => {
+  const { parseCocText } = await import("../js/coc.js");
+  const data = parseCocText("0.1l.Dateofmanufactureofthevehicle ：01/10/2026\n0.1. Make (Trade name of the manufacturer) :CITROEN", { ocrUsed: true });
+  assert.equal(data.make, "CITROEN");
+  assert.equal(data.manufacture_date, "01.10.2026");
+  assert.equal(parseCocText("0.1. Make : 01/10/2026", { ocrUsed: true }).make, "");
+});

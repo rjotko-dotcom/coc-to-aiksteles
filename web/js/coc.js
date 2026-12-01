@@ -21,7 +21,8 @@ const APPROVAL_LOOSE_RE = new RegExp(
 
 const DATE_RE = /(?<!\d)(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?!\d)/;
 const ISO_DATE_RE = /\b(\d{4})[./-](\d{1,2})[./-](\d{1,2})\b/;
-const ITEM_CODE_RE = /^(\d+(?:\.\d+)*)\.?(?=\s|$)/;
+// Po numerio gali nebūti tarpo („0.2.1.Commercial name“ – Citroën / Stellantis CoC).
+const ITEM_CODE_RE = /^(\d+(?:\.\d+)*)\.?(?=\s|$|[A-Za-z(])/;
 
 /** Skirsnių numeriai vienodi visose kalbose – jais pasitikime pirmiausia. */
 const CODE_KEYS = {
@@ -299,6 +300,21 @@ function keyFor(code, label) {
  * numeriu ir nubraukiame pavadinimo žodžius: „40. Colour of vehicle Black“ ->
  * („40 Colour of vehicle“, „Black“).
  */
+/** Pavadinimo žodis – ir kai OCR sulipdė kelis („commercialname“, „vehicleidentification“). */
+function isLabelWord(word) {
+  if (LABEL_WORDS.has(word)) return true;
+  if (word.length < 6) return false;
+  const ok = [true];
+  for (let end = 1; end <= word.length; end += 1) {
+    ok[end] = false;
+    for (let start = Math.max(0, end - 16); start < end; start += 1) {
+      const part = word.slice(start, end);
+      if (ok[start] && part.length >= 2 && LABEL_WORDS.has(part)) { ok[end] = true; break; }
+    }
+  }
+  return ok[word.length];
+}
+
 function splitWithoutColon(line) {
   const stripped = line.trim();
   const codeMatch = ITEM_CODE_RE.exec(stripped);
@@ -308,8 +324,8 @@ function splitWithoutColon(line) {
   const skipped = [];
   while (rest) {
     const words = rest.split(/\s+/);
-    const first = fold(words[0]).replace(/^[().,;:]+|[().,;:]+$/g, "");
-    if (!first || !LABEL_WORDS.has(first)) break;
+    const first = fold(words[0]).replace(/\(s\)/g, "").replace(/^[().,;:]+|[().,;:]+$/g, "");
+    if (!first || !isLabelWord(first)) break;
     skipped.push(words.shift());
     rest = words.join(" ").replace(/^\([^)]*\)\s*/, "");
   }
@@ -327,6 +343,38 @@ export function typeVariantVersion(data) {
   return [data.type, data.variant, data.version].filter(Boolean).join("/");
 }
 
+/** Ar „Tipas/Variantas/Versija“ pilnas – visos trys dalys (pvz. T33/B/B20). */
+export function tvvComplete(text) {
+  return String(text || "").split("/").map((part) => part.trim()).filter(Boolean).length >= 3;
+}
+
+/**
+ * 0.2 skirsnis: variantas ir versija – atskirose eilutėse po „Type“. Kai OCR
+ * iškraipo pavadinimą („Vension“, „Varlant“) ar praleidžia dvitaškį, jų
+ * įprastas atpažinimas nepagauna – tada ieškoma kelių eilučių po tipo.
+ */
+function variantVersionNear(lines, typeIndex, data) {
+  // Viskas vienoje eilutėje: „Type: T33 Variant: B Version: B20“.
+  const combo = /^(\S+)\s+va\w*\s*(?:\(s\))?\s*[:;]?\s*(\S+)(?:\s+ve\w*\s*(?:\(s\))?\s*[:;]?\s*(\S+))?/i.exec(data.type);
+  if (combo) {
+    data.type = combo[1];
+    data.variant = data.variant || combo[2];
+    if (combo[3]) data.version = data.version || combo[3];
+  }
+  if (typeIndex === undefined) return;
+  for (let index = typeIndex + 1; index < Math.min(lines.length, typeIndex + 5); index += 1) {
+    const line = lines[index].text.trim();
+    if (/^0\s*\.\s*2\s*\.\s*1|^\d+\s*\.\s*\d/.test(line)) break; // jau kitas skirsnis
+    const match = /^(v[a-z0-9]{2,9})\s*(?:\(s\))?\s*[:;.]?\s*(.+)$/i.exec(line);
+    if (!match) continue;
+    const label = fold(match[1]);
+    const value = clean(match[2].replace(/^[:;.\s]+/, "")).split(" ")[0];
+    if (!value) continue;
+    if (!data.variant && /^va/.test(label)) data.variant = value;
+    else if (!data.version && /^ve/.test(label)) data.version = value;
+  }
+}
+
 /**
  * Iš liudijimo teksto sudaro duomenų objektą.
  *
@@ -338,7 +386,12 @@ export function parseCocText(input, { sourceFile = "", ocrUsed = false } = {}) {
   const rawLines = typeof input === "string"
     ? input.split("\n").map((text) => ({ text }))
     : input;
-  const lines = rawLines.map((line) => ({ ...line, text: normaliseOcrText(line.text) }));
+  // Skirsnio numeryje OCR „1“ kartais perskaito kaip „l“ ar „I“ („0.1l.Date“ – tai 0.11,
+  // ne 0.1 markė): raidė iškart po numerio skaitmenų laikoma vienetu.
+  const lines = rawLines.map((line) => ({
+    ...line,
+    text: normaliseOcrText(line.text).replace(/^(\s*\d+(?:\.\d+)*)[lI](?=[.\s])/, (match, code) => `${code}1`),
+  }));
   const text = lines.map((line) => line.text).join("\n");
   const flat = text.replace(/\s+/g, " ");
   const data = {
@@ -388,6 +441,10 @@ export function parseCocText(input, { sourceFile = "", ocrUsed = false } = {}) {
           `VIN pataisytas po atpažinimo (${compact.match(VIN_LOOSE_RE)[0]} → ${repaired}) – sutampa kontrolinis skaitmuo, bet vis tiek sulyginkite.`,
         );
       }
+    } else if ((key === "make" || key === "commercial_name") && (DATE_RE.test(value) || !/[A-Za-z]{2}/.test(value))) {
+      // Markė ar modelis negali būti data ar vien skaičiai – tai kitos eilutės reikšmė.
+      delete data.sources[key];
+      continue;
     } else if (key === "manufacture_date") {
       data.manufacture_date = normaliseDate(value);
     } else if (key === "colour") {
@@ -405,8 +462,15 @@ export function parseCocText(input, { sourceFile = "", ocrUsed = false } = {}) {
 
   // Tipo patvirtinimas: frazė skiriasi pagal kalbą („granted on“, „issued on“,
   // „délivrée le“), todėl remiamės numeriu, o datos ieškome iškart po jo.
-  const approval = APPROVAL_RE.exec(flat);
-  const loose = approval ? null : APPROVAL_LOOSE_RE.exec(flat);
+  // Atpažinimas kartais sulieja žodžius: „approvale13*2018/858*00293*07grantedon“.
+  // Tada numeris neturi ribų iš šonų – jas atkuriame prieš ieškodami.
+  const spaced = flat
+    .replace(/(approval|réception|genehmigung|omologazione|homologación)(?=[eE]\s*\d)/gi, "$1 ")
+    .replace(/(\*\s*\d{1,3})(?=(granted|issued|délivrée|delivree|erteilt|rilasciata|concedida))/gi, "$1 ")
+    // ir kai OCR iškraipo patį žodį („issucdon“, „grantcd“): po paskutinio numerio – raidė.
+    .replace(/(\*\s*\d{2,6}\s*\*\s*\d{1,3})(?=[A-Za-z])/g, "$1 ");
+  const approval = APPROVAL_RE.exec(spaced);
+  const loose = approval ? null : APPROVAL_LOOSE_RE.exec(spaced);
   if (approval || loose) {
     let end;
     if (approval) {
@@ -420,7 +484,7 @@ export function parseCocText(input, { sourceFile = "", ocrUsed = false } = {}) {
         `Tipo patvirtinimo Nr. „${data.approval_number}“ sudėliotas iš neaiškiai atpažinto teksto – sulyginkite su liudijimu.`,
       );
     }
-    const date = DATE_RE.exec(flat.slice(end, end + 120));
+    const date = DATE_RE.exec(spaced.slice(end, end + 120));
     if (date) data.approval_date = normaliseDate(date[0]);
   }
 
@@ -458,6 +522,8 @@ export function parseCocText(input, { sourceFile = "", ocrUsed = false } = {}) {
     if (!data[field]) data.warnings.push(`Nerasta: ${human}`);
   }
   data.category = tidyCategory(data.category);
+  // „KONA,KAUAI“ → „KONA, KAUAI“ (OCR praleidžia tarpą po kablelio).
+  data.commercial_name = data.commercial_name.replace(/\s*,\s*/g, ", ").trim();
   const fixedName = tidyModelNames(data.commercial_name);
   if (fixedName !== data.commercial_name) {
     data.warnings.push(`Komercinis pavadinimas pataisytas iš „${data.commercial_name}“ į „${fixedName}“.`);
@@ -486,6 +552,10 @@ export function parseCocText(input, { sourceFile = "", ocrUsed = false } = {}) {
     data.warnings.push("Nerasta: spalva (40) – gali būti kitoje liudijimo pusėje.");
   }
 
+  if (data.type && (!data.variant || !data.version || /\bva\w*\s*[:;]/i.test(data.type))) variantVersionNear(lines, data.sources.type, data);
   data.type_variant_version = typeVariantVersion(data);
+  if (data.type && !tvvComplete(data.type_variant_version)) {
+    data.warnings.push(`Tipas/Variantas/Versija perskaitytas ne visas („${data.type_variant_version}“) – įrašykite iš 0.2 skirsnio.`);
+  }
   return data;
 }

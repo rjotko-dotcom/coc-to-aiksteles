@@ -96,6 +96,10 @@ neleidžia įkelti modulių ir neįdiegia programos.)
 
 ### Kaip veikia atpažinimas naršyklėje
 
+Atpažinimas vyksta foniniame procese (`web/js/ocr-worker.js`), todėl skaitant
+lapus langas nestringa. Jei foninio proceso paleisti nepavyksta, skaitoma kaip
+anksčiau – pačiame lange.
+
 * **pdf.js** paverčia puslapį vaizdu 300 dpi ir nuskaito teksto sluoksnį, jei
   toks yra;
 * vaizdas paverčiamas juodu-baltu (Otsu slenkstis) – be to smulkūs ženklai
@@ -117,8 +121,102 @@ tinklą**: puslapis atsidaro, liudijimas nuskaitomas, pažyma parsisiunčiama.
 ### Testai
 
 ```bash
-node --test web/tests/logic.test.mjs
+node --test web/tests/logic.test.mjs web/tests/sandelis.test.mjs
 ```
+
+## CoC sandėlis (turimų liudijimų sąrašas)
+
+**Adresas: https://rjotko-dotcom.github.io/coc-to-aiksteles/sandelis/**
+
+Atskira programa popieriniams CoC, kurie guli biure: nuskenuoti, rasti, atiduoti.
+
+1. Skeneris atsiunčia PDF el. paštu – išsaugokite priedą ir įmeskite į laukelį
+   (arba tiesiog nuvilkite bet kur į langą). Programa paklausia, **į kurį
+   aplanką** dedate šiuos CoC: „Pagal modelį“ arba specialų aplanką (pvz.
+   „Nėra moderoje“, kur kartu guli skirtingi modeliai). Naują specialų aplanką
+   galima sukurti čia pat.
+   Viename PDF gali būti kiek nori lapų: **kiekvienas lapas tampa atskiru
+   liudijimu** (atskiru PDF, nukopijuotu be kokybės praradimo).
+2. VIN, markė ir modelis perskaitomi automatiškai (tas pats atpažinimas kaip
+   pažymų generatoriuje – kompiuteryje, be interneto ir be jokio AI).
+   Skaityti pradedama iškart, kol kiti lapai dar karpomi, o kiekvieno lapo
+   pirmiausia perskaitoma tik viršutinė dalis (ten VIN ir modelis) – visas lapas
+   tik jei ko nors trūksta. Taip lapas apdorojamas maždaug trečdaliu greičiau.
+3. Skiltyje „Patikra“ prie kiekvieno lapo matyti jo vaizdas ir VIN iškarpa.
+   Sulyginate, jei reikia pataisote, **Enter** – patvirtinta, žymeklis pereina
+   prie kito lapo. Lapus, kuriuose viskas rasta ir nėra įspėjimų, galima
+   patvirtinti visus iš karto.
+4. Paieška: įvedus kelis paskutinius VIN ženklus iškart atsakoma **„Turime“**
+   ir **kuriame aplanke** jis guli (su mygtuku „Atiduoti“),
+   **„Neturime“** arba **„Atiduotas 2026.10.07 – kam“**. Ieškoti galima ir
+   pagal modelį ar gavėją.
+5. **Atiduoti** – įrašoma data (pasiūloma šiandienos, galima keisti), kam
+   atiduota ir pastaba. Galima pažymėti kelis ir atiduoti iš karto, suklydus –
+   „Grąžinti“.
+6. Paspaudus eilutę atsidaro liudijimas: didelė peržiūra, visi laukai
+   redaguojami, **Generuoti pažymą**, **Atsisiųsti PDF** (`VIN_MODELIS.pdf`).
+
+**Skenavimo klaidos.** Jei lapas įdėtas į skenerį aukštyn kojom, programa jį
+perskaito apvertusi ir patikroje pažymi „Aukštyn kojom“ (tokio lapo „Patvirtinti
+visus paruoštus“ nepatvirtina – peržiūrite patys). Tas pats PDF antrą kartą
+atpažįstamas pagal turinį (ne pavadinimą) ir prieš įkeliant perspėjama.
+Mygtukas **„Ištrinti visą skeną“** išmeta visus to PDF lapus iš karto.
+
+**Greitis.** Pirmiausia skaitomos tik dvi siauros lapo juostos, kuriose Nissan
+CoC yra markė, modelis (~10 % lapo aukščio) ir VIN (~34 %) – išmatuota su
+tikrais X-Trail, Leaf ir Micra lapais; tai ~4 kartus greičiau. Jei VIN ten
+nerastas (kitokia forma, paslinktas ar apverstas lapas), skaitoma didesnė
+lapo dalis, kaip anksčiau. Keli lapai skaitomi vienu metu (2–3, pagal kompiuterio branduolių
+skaičių). Įkeliant visi PDF lapai pirmiausia išsaugomi įrenginyje ir tik tada
+skaitomi – net uždarius langą vidury darbo nė vienas lapas nedingsta. Jei
+skenas vis dėlto įkeltas nepilnai, programa tai parodo („įkelta 11 iš 33
+lap.“), o įkėlus tą patį PDF dar kartą pridedami tik trūkstami lapai. Jei lapas
+ištrintas sąmoningai, apie tą skeną nebeprimenama; pranešimą galima uždaryti ir
+mygtuku **„Nerodyti“**.
+
+**Aplankai.** Specialaus aplanko CoC lieka tame aplanke, net jei modelis
+skiriasi – su modelių aplankais nesimaišo. Šoniniame meniu matyti visi
+specialūs aplankai su kiekiais, o sąrašą galima filtruoti pagal aplanką.
+Aplanką galima pakeisti patikros metu (kiekvienam lapui) arba vėliau
+liudijimo lange. Excel faile – atskiras stulpelis „Aplankas“.
+
+VIN tvarkomas pagal ISO 3779: jame nėra raidžių I, O ir Q, todėl įvestos jos
+pačios virsta 1 ir 0, o mažosios raidės ir tarpai sutvarkomi. Programa perspėja,
+jei VIN ne 17 ženklų, jei nesutampa kontrolinis skaitmuo ir jei toks VIN jau yra
+sąraše (pvz. tas pats lapas nuskenuotas dukart).
+
+**Duomenų aplankas (rekomenduojama).** Kairėje apačioje – **„Pasirinkti
+aplanką“** (pvz. `Dokumentai\CoC sandėlis`). Po kiekvieno pakeitimo programa
+pati įrašo į jį `sandelis.json` (visas sąrašas), `pdf\` (visi liudijimai) ir
+`coc-sandelis.xlsx` (sąrašas Excel'iui – atsidaro ir be programos). Išvalius
+Chrome duomenis aplanko failai lieka: tuščioje programoje spauskite **„Atkurti
+iš aplanko“** ir pasirinkite tą patį aplanką. Chrome kartais po perkrovimo
+paprašo vėl patvirtinti prieigą – kortelėje atsiranda mygtukas **„Leisti“**.
+Veikia Chrome ir Edge naršyklėse.
+
+**Duomenys laikomi šiame kompiuteryje** (Chrome IndexedDB ir, jei pasirinktas, duomenų aplanke), todėl
+skiltyje „Atsarginė kopija“ kartą per savaitę atsisiųskite kopiją (`.zip` su
+sąrašu ir visais PDF) ir laikykite ją kitur. Programa pati primena, jei kopija
+senesnė nei 7 dienos. Kopiją galima įkelti ir į kitą kompiuterį – esami įrašai
+nedubliuojami.
+
+**Excel** – tikras `.xlsx` failas su trimis lapais (Turimi, Atiduoti, Visi):
+datos įrašomos kaip Excel datos, antraštė užšaldyta, stulpeliuose filtrai.
+Galima eksportuoti viską arba tik pažymėtas eilutes.
+
+**Aplanko lapas.** Sąrašo viršuje – **„Spausdinti sąrašą“**: pasirinkto aplanko
+turimų CoC sąrašas (aplanko pavadinimas, data, kiekis, VIN su paryškintais 6
+paskutiniais ženklais, markė, modelis ir langelis varnelei), kurį galima įdėti
+į patį aplanką. Viename lape – iki 30 CoC; didesnis aplankas tęsiamas kitame
+lape („lapas 1 iš 2“) su ištisine numeracija. Pasirinkus „Visi aplankai“ –
+kiekvienas aplankas nuo naujo lapo. Naršyklės antraštės (data, adresas) į lapą
+nepatenka.
+
+Spartieji klavišai: `/` – paieška, `Enter` paieškoje – atidaryti pirmą
+rastą, `Esc` – išvalyti.
+
+Įdiegti kaip atskirą programą: atidarius adresą Chrome → adreso juostoje
+„Įdiegti“. Ji atsidaro savo lange ir veikia be interneto.
 
 ## Vietinė versija (Python)
 
@@ -340,6 +438,8 @@ web/js/layout.js      eilučių ir stulpelių atkūrimas
 web/js/coc.js         laukų atpažinimas
 web/js/refine.js      tikslinantis kodų perskaitymas
 web/js/docx.js        pažymos pildymas naršyklėje
+web/sandelis/         CoC sandėlio puslapis
+web/js/sandelis/      sandėlio logika, duomenys ir PDF karpymas
 app/coc_extract.py    CoC PDF skaitymas ir laukų atpažinimas
 app/ocr.py            skenuotų CoC atpažinimas (OCR)
 app/colors.py         spalvų vertimas EN -> LT
@@ -347,8 +447,6 @@ app/aikstele_docx.py  pažymos kūrimas / šablono pildymas
 app/main.py           FastAPI serveris (API)
 app/static/index.html naršyklės sąsaja
 app/cli.py            komandinės eilutės įrankis
-enews_robotas/        eNEWS robotas: akumuliatoriaus testas, PDI, garantija, spausdinimas
-                      (žr. enews_robotas/README.md)
 tests/                testai
 samples/              demonstracinis CoC
 ```

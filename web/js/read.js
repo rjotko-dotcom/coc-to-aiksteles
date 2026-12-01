@@ -1,12 +1,10 @@
 // CoC PDF skaitymas naršyklėje: teksto sluoksnis arba atpažinimas (OCR).
 
-import * as pdfjs from "../vendor/pdfjs/pdf.min.mjs";
+import { openPdf } from "./pdf.js";
 import { linesFromBoxes } from "./layout.js";
 import { recognise } from "./ocr.js";
 import { parseCocText } from "./coc.js";
 import { refineValues } from "./refine.js";
-
-pdfjs.GlobalWorkerOptions.workerSrc = "./vendor/pdfjs/pdf.worker.min.mjs";
 
 /** Kokia raiška piešiami puslapiai atpažinimui (PDF taškas = 1/72 colio).
  *  PP-OCR smulkų CoC šriftą patikimai perskaito ir iš 200 dpi. */
@@ -24,7 +22,7 @@ const RETRY_DPI = 300;
 async function textLayerLines(page) {
   const viewport = page.getViewport({ scale: 1 });
   const content = await page.getTextContent();
-  const items = content.items
+  const items = mergeGlyphs(content.items
     .filter((item) => item.str && item.str.trim())
     .map((item) => {
       const x0 = item.transform[4];
@@ -36,8 +34,32 @@ async function textLayerLines(page) {
         h: height,
         text: item.str,
       };
-    });
+    }));
   return linesFromBoxes(items);
+}
+
+/**
+ * Kai kurie PDF (pvz. skaitmeniniai Hyundai CoC) tekstą saugo po vieną raidę.
+ * Gretimos raidės toje pačioje eilutėje sujungiamos į žodžius; didesnis tarpas –
+ * naujas žodis, labai didelis (kitas stulpelis ar reikšmė) – atskiras fragmentas.
+ */
+function mergeGlyphs(items) {
+  const single = items.filter((item) => item.text.length <= 1).length;
+  if (items.length < 50 || single < items.length * 0.6) return items;
+  const sorted = [...items].sort((a, b) => (Math.abs(a.y - b.y) > Math.min(a.h, b.h) * 0.4 ? a.y - b.y : a.x0 - b.x0));
+  const out = [];
+  for (const item of sorted) {
+    const last = out[out.length - 1];
+    const sameLine = last && Math.abs(last.y - item.y) <= Math.min(last.h, item.h) * 0.4;
+    const gap = sameLine ? item.x0 - last.x1 : Infinity;
+    if (sameLine && gap > -item.h * 0.5 && gap < item.h * 1.2) {
+      last.text += gap > item.h * 0.25 ? ` ${item.text}` : item.text;
+      last.x1 = Math.max(last.x1, item.x1);
+    } else {
+      out.push({ ...item });
+    }
+  }
+  return out;
 }
 
 /** Iškerpa vietą puslapyje į atskirą drobę. */
@@ -163,27 +185,62 @@ function addSnippets(data, lines, canvases) {
   return data;
 }
 
-async function ocrPage(page, dpi = OCR_DPI) {
-  const viewport = page.getViewport({ scale: dpi / 72 });
+/**
+ * Atpažįsta puslapį arba jo dalį.
+ *
+ * `area` – skaičius (kokią dalį nuo viršaus skaityti, 1 – visą) arba juostų
+ * sąrašas `[[nuo, iki], …]` (dalimis nuo puslapio aukščio): tada skaitomos tik
+ * tos juostos, o rastų fragmentų koordinatės lieka viso puslapio – iškarpos
+ * ir eilučių atkūrimas veikia kaip įprastai. `rotation` – papildomas pasukimas.
+ */
+async function ocrPage(page, dpi = OCR_DPI, area = 1, rotation = 0) {
+  const viewport = page.getViewport({ scale: dpi / 72, rotation: (page.rotate + rotation) % 360 });
+  const bands = Array.isArray(area) ? area : null;
+  const top = bands ? Math.min(1, Math.max(...bands.map(([, end]) => end))) : area;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(viewport.width);
-  canvas.height = Math.round(viewport.height);
+  // Kas netelpa į drobę, tiesiog nepiešiama – atpažinimas trunka trumpiau.
+  canvas.height = Math.round(viewport.height * top);
   const context = canvas.getContext("2d", { alpha: false });
   await page.render({ canvasContext: context, viewport }).promise;
-  const lines = linesFromBoxes(await recognise(canvas));
-  return { lines, canvas };
+  if (!bands) return { lines: linesFromBoxes(await recognise(canvas)), canvas };
+
+  const boxes = [];
+  // Juosta gali būti ir tik dalies pločio ([nuo, iki, kairė, dešinė]) – lapui keliais
+  // stulpeliais, kad gretimų stulpelių tekstas nesusilietų į vieną eilutę.
+  for (const [start, end, left = 0, right = 1] of bands) {
+    const y0 = Math.max(0, Math.round(viewport.height * start));
+    const y1 = Math.min(canvas.height, Math.round(viewport.height * end));
+    const x0 = Math.max(0, Math.round(canvas.width * left));
+    const x1 = Math.min(canvas.width, Math.round(canvas.width * right));
+    if (y1 - y0 < 8 || x1 - x0 < 8) continue;
+    // Variklis vaizdą perskaičiuoja į 32 taškų kartotinius; siauros juostos
+    // aukštis tada iškreipiamas ir koordinatės pasislenka. Todėl juosta
+    // papildoma baltu fonu iki tikslaus kartotinio – mastelis lieka 1:1.
+    const piece = document.createElement("canvas");
+    piece.width = Math.ceil((x1 - x0) / 32) * 32;
+    piece.height = Math.ceil((y1 - y0) / 32) * 32;
+    const pieceContext = piece.getContext("2d", { alpha: false });
+    pieceContext.fillStyle = "#fff";
+    pieceContext.fillRect(0, 0, piece.width, piece.height);
+    pieceContext.drawImage(canvas, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+    for (const box of await recognise(piece)) boxes.push({ ...box, y: box.y + y0, x0: box.x0 + x0, x1: box.x1 + x0 });
+    piece.width = 0;
+    piece.height = 0;
+  }
+  return { lines: linesFromBoxes(boxes), canvas };
 }
 
 /** Kiek privalomų laukų rasta (pagal tai renkamės geresnį bandymą). */
-const score = (data) => REQUIRED.filter((key) => data[key]).length;
+const score = (data, required = REQUIRED) => required.filter((key) => data[key]).length;
 
-async function readWithOcr(pdf, file, dpi, onStatus, label) {
+async function readWithOcr(pdf, file, dpi, onStatus, label, top = 1, rotation = 0) {
   const canvases = [];
   const lines = [];
   for (let number = 1; number <= pdf.numPages; number += 1) {
     onStatus(`${label}${number} iš ${pdf.numPages} puslapio…`);
     const page = await pdf.getPage(number);
-    const result = await ocrPage(page, dpi);
+    const result = await ocrPage(page, dpi, top, rotation);
     result.lines.forEach((line) => lines.push({ ...line, pageIndex: canvases.length }));
     canvases.push(result.canvas);
     page.cleanup();
@@ -202,11 +259,32 @@ async function readWithOcr(pdf, file, dpi, onStatus, label) {
  *
  * `onStatus(message)` praneša eigą: skenuotus liudijimus reikia atpažinti,
  * o tai trunka apie 15 sekundžių.
+ *
+ * `required` – laukai, dėl kurių verta skaityti antrą kartą didesne raiška.
+ * Sandėlyje skenuojama tik pirma liudijimo pusė, todėl ten užtenka VIN ir
+ * modelio – kitaip kiekvienas lapas be spalvos būtų skaitomas du kartus.
+ *
+ * `top` – skaityti tik viršutinę puslapio dalį (pvz. 0.6). Sandėlis taip
+ * pirmiausia ieško VIN ir modelio, o viso lapo imasi tik jei jų ten nėra.
+ * `retry: false` – neskaityti antrą kartą didesne raiška (tam greitam bandymui).
+ * `rotation: 180` – skaityti apvertus (lapui, nuskenuotam aukštyn kojom).
+ * `dpi` – kokia raiška piešti lapą pirmam skaitymui (numatyta 200).
+ * `bands: [[nuo, iki], …]` – skaityti tik šias lapo juostas (dalimis nuo aukščio).
  */
-export async function readCertificate(file, onStatus = () => {}) {
+export async function readCertificate(file, onStatus = () => {}, {
+  required = REQUIRED, top = 1, retry = true, rotation = 0, dpi = OCR_DPI, bands = null,
+} = {}) {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+  const pdf = await openPdf(bytes);
+  // PDF uždaromas visada – ir kai skaitymas nepavyksta ar nutraukiamas.
+  try {
+    return await readOpened(pdf, file, onStatus, { required, top: bands || top, retry, rotation, dpi });
+  } finally {
+    await pdf.destroy().catch(() => {});
+  }
+}
 
+async function readOpened(pdf, file, onStatus, { required, top, retry, rotation, dpi }) {
   const pages = [];
   for (let number = 1; number <= pdf.numPages; number += 1) {
     const page = await pdf.getPage(number);
@@ -217,24 +295,22 @@ export async function readCertificate(file, onStatus = () => {}) {
   let ocrUsed = text.replace(/\s/g, "").length < TEXT_THRESHOLD;
 
   if (ocrUsed) {
-    let best = await readWithOcr(pdf, file, OCR_DPI, onStatus, "Atpažįstamas ");
+    let best = await readWithOcr(pdf, file, dpi, onStatus, "Atpažįstamas ", top, rotation);
 
     // Jei kažko trūksta, tas pats liudijimas perskaitomas didesne raiška.
-    if (score(best.data) < REQUIRED.length) {
-      const retry = await readWithOcr(pdf, file, RETRY_DPI, onStatus, "Skaitoma dar kartą, tiksliau: ");
-      if (score(retry.data) > score(best.data)) {
+    if (retry && score(best.data, required) < required.length) {
+      const second = await readWithOcr(pdf, file, RETRY_DPI, onStatus, "Skaitoma dar kartą, tiksliau: ", top, rotation);
+      if (score(second.data, required) > score(best.data, required)) {
         best.canvases.forEach((canvas) => { canvas.width = 0; canvas.height = 0; });
-        best = retry;
+        best = second;
       } else {
-        retry.canvases.forEach((canvas) => { canvas.width = 0; canvas.height = 0; });
+        second.canvases.forEach((canvas) => { canvas.width = 0; canvas.height = 0; });
       }
     }
 
     best.canvases.forEach((canvas) => { canvas.width = 0; canvas.height = 0; });
-    await pdf.destroy();
     return best.data;
   }
 
-  await pdf.destroy();
   return parseCocText(text, { sourceFile: file.name, ocrUsed });
 }

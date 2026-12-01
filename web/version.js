@@ -1,2 +1,2 @@
 // Sugeneruota `tools/build_sw.py` – ranka nekeisti.
-export const VERSION = "aikstele-b29340014d55";
+export const VERSION = "aikstele-7c0aff7bd837";

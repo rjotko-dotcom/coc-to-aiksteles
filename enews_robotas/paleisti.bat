@@ -26,6 +26,10 @@ if errorlevel 1 (
 )
 
 :paleisti
+if "%~1"=="--registratorius" (
+    start "" ".venv\Scripts\pythonw.exe" registratorius.py
+    exit /b 0
+)
 if "%~1"=="" (
     REM Valdymo langas; juodas langas sumazinamas ir lieka tik jei ivyktu klaida.
     start "eNEWS robotas" /min cmd /c ".venv\Scripts\python langas.py || pause"

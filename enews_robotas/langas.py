@@ -1511,8 +1511,16 @@ APSAUGOS
 """
 
 
+SKIRTUKAI = {"masinos": 0, "dokumentai": 1, "pdi": 2, "nustatymai": 3}
+
+
 def main():
-    Langas().mainloop()
+    langas = Langas()
+    if "--skirtukas" in sys.argv:  # iš Registratoriaus: atidaryti norimą skirtuką
+        i = sys.argv.index("--skirtukas")
+        if i + 1 < len(sys.argv) and sys.argv[i + 1] in SKIRTUKAI:
+            langas.knyga.select(SKIRTUKAI[sys.argv[i + 1]])
+    langas.mainloop()
 
 
 if __name__ == "__main__":

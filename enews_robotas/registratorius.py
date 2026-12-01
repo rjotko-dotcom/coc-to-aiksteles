@@ -1,0 +1,331 @@
+"""Registratorius – viena programa: eNEWS robotas + CoC sandėlis (su pažymomis).
+
+Veikia tik šiame kompiuteryje ir be interneto: Python paleidžia vietinį serverį
+(http://127.0.0.1:8765 – pasiekiamas tik iš šio kompiuterio), o langas atidaromas
+Chrome / Edge „programos“ režimu (be adreso juostos), su atskiru profiliu.
+
+* /            – Registratoriaus langas (meniu, „Šiandien“, nustatymai);
+* /coc/        – CoC sandėlis (/coc/sandelis/ – ta pati programa kaip svetainėje,
+                 tik dabar iš šio kompiuterio);
+* /api/…       – roboto paleidimas, atnaujinimas, aplankai, šiandienos suvestinė.
+
+Uostas pastovus: nuo jo priklauso, kur Chrome laiko CoC sandėlio duomenis.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import mimetypes
+import os
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ARCH = Path(__file__).resolve().parent
+UOSTAS = 8765
+VERSIJA = "1.0"
+SASAJA = ARCH / "registratorius"
+PROFILIS = ARCH / "registratorius_profilis"
+log = logging.getLogger("registratorius")
+
+for _pletinys, _tipas in ((".mjs", "text/javascript"), (".js", "text/javascript"), (".wasm", "application/wasm"),
+                          (".onnx", "application/octet-stream"), (".webmanifest", "application/manifest+json"),
+                          (".woff2", "font/woff2"), (".svg", "image/svg+xml"), (".webp", "image/webp"),
+                          (".ico", "image/x-icon"), (".docx", "application/octet-stream")):
+    mimetypes.add_type(_tipas, _pletinys)
+
+
+def coc_aplankas() -> Path | None:
+    """CoC programos failai: atsiųsti atnaujinimu (coc_web) arba, kūrėjo kopijoje, ../web."""
+    for kelias in (ARCH / "coc_web", ARCH.parent / "web"):
+        if (kelias / "index.html").is_file() and (kelias / "sandelis" / "index.html").is_file():
+            return kelias
+    return None
+
+
+# --- Robotas (Tkinter langas – kol kas atskiras procesas) ---------------------------------
+
+_robotas: subprocess.Popen | None = None
+
+
+def _pythonw() -> str:
+    exe = Path(sys.executable)
+    w = exe.with_name("pythonw.exe")
+    return str(w if w.is_file() else exe)
+
+
+def robotas_veikia() -> bool:
+    return _robotas is not None and _robotas.poll() is None
+
+
+def paleisti_robota(skirtukas: str = "") -> bool:
+    """Atidaro roboto langą (jei jau atidarytas – nieko nedaro). Grąžina True, jei paleistas naujas."""
+    global _robotas
+    if robotas_veikia():
+        return False
+    argumentai = [_pythonw(), str(ARCH / "langas.py")] + (["--skirtukas", skirtukas] if skirtukas else [])
+    _robotas = subprocess.Popen(argumentai, cwd=str(ARCH))
+    return True
+
+
+# --- Šiandien ----------------------------------------------------------------------------
+
+def siandien() -> dict:
+    """Suvestinė „Šiandien“ ekranui: roboto Excel būsena, PDI lapai, partijos."""
+    import nustatymai as N
+    N.perkrauti()
+    rez: dict = {"data": dt.date.today().isoformat(), "excel": N.EXCEL_FAILAS, "excel_yra": False}
+    kelias = Path(N.EXCEL_FAILAS)
+    if kelias.is_file():
+        rez["excel_yra"] = True
+        try:
+            from excel_eiles import Sarasas
+            masinos = Sarasas(kelias, N).visos()
+            busenos = {"viso": len(masinos), "laukia": 0, "su_klaida": 0, "atlikta": 0, "kita": 0}
+            for m in masinos:
+                tekstas = (m.busena or "").lower()
+                if not m.nuspalvinta:
+                    busenos["su_klaida" if m.klaidos else "laukia"] += 1
+                elif tekstas.startswith("atlikta"):
+                    busenos["atlikta"] += 1
+                else:
+                    busenos["kita"] += 1
+            rez["masinos"] = busenos
+        except Exception as e:  # noqa: BLE001 – pvz. Excel atidarytas
+            rez["excel_klaida"] = str(e)[:200]
+    try:
+        import robotas
+        pdi = robotas.pdi_aplankas()
+        rez["pdi_siandien"] = len(list(pdi.glob("PDI_*.pdf"))) if pdi.is_dir() else 0
+        rez["pdi_aplankas"] = str(pdi)
+        partijos = robotas.darbalaukis() / "eNEWS partijos"
+        failai = sorted(partijos.glob("*.xlsx"), key=lambda p: p.stat().st_mtime, reverse=True) if partijos.is_dir() else []
+        rez["partijos"] = [{"pavadinimas": p.name, "kelias": str(p),
+                            "data": dt.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")}
+                           for p in failai[:5]]
+    except Exception as e:  # noqa: BLE001
+        rez["pdi_klaida"] = str(e)[:200]
+    rez["robotas_veikia"] = robotas_veikia()
+    return rez
+
+
+def atidaryti_aplanka(kas: str) -> str:
+    import nustatymai as N
+    import robotas
+    keliai = {
+        "pdi": robotas.pdi_aplankas().parent,
+        "partijos": robotas.darbalaukis() / "eNEWS partijos",
+        "spausdinti": robotas.SPAUSDINTI,
+        "excel": Path(N.EXCEL_FAILAS).parent,
+        "programa": ARCH,
+    }
+    kelias = keliai.get(kas)
+    if kelias is None:
+        raise ValueError(f"nežinomas aplankas {kas}")
+    kelias.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        os.startfile(kelias)  # noqa: S606
+    return str(kelias)
+
+
+# --- HTTP ---------------------------------------------------------------------------------
+
+class Serveris(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+
+    def __init__(self, adresas):
+        super().__init__(adresas, Uzklausa)
+        self.paskutinis_ping = time.time()
+        self.atnaujinama = False
+
+
+class Uzklausa(SimpleHTTPRequestHandler):
+    server: Serveris
+
+    def log_message(self, fmt, *args):  # noqa: D401 – tyliai (pythonw neturi konsolės)
+        log.debug(fmt, *args)
+
+    def end_headers(self):
+        # Kelių gijų atpažinimui (SharedArrayBuffer) – ta pati izoliacija, kurią svetainėje daro sw.js
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if self.path.startswith("/api/") or self.path.endswith((".html", "/", "sw.js", "version.js")):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    # Tik šis kompiuteris: tikrinamas Host (apsauga nuo DNS rebinding) ir, POST'ui, slapta antraštė
+    def _leidziama(self) -> bool:
+        host = (self.headers.get("Host") or "").lower()
+        return host in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}")
+
+    def translate_path(self, path: str) -> str:
+        kelias = path.split("?", 1)[0].split("#", 1)[0]
+        if kelias.startswith("/coc/") or kelias == "/coc":
+            baze = coc_aplankas()
+            if baze is None:
+                return str(SASAJA / "__nera__")
+            vidus = kelias[len("/coc"):].lstrip("/")
+            return self._saugiai(baze, vidus)
+        return self._saugiai(SASAJA, kelias.lstrip("/"))
+
+    @staticmethod
+    def _saugiai(baze: Path, vidus: str) -> str:
+        from urllib.parse import unquote
+        tikslas = (baze / unquote(vidus)).resolve()
+        if tikslas != baze.resolve() and baze.resolve() not in tikslas.parents:
+            return str(baze / "__nera__")
+        return str(tikslas)
+
+    def _json(self, duomenys, statusas=HTTPStatus.OK):
+        kunas = json.dumps(duomenys, ensure_ascii=False).encode("utf-8")
+        self.send_response(statusas)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(kunas)))
+        self.end_headers()
+        self.wfile.write(kunas)
+
+    def do_GET(self):  # noqa: N802
+        if not self._leidziama():
+            self.send_error(HTTPStatus.FORBIDDEN)
+            return
+        if self.path == "/coc":
+            self.send_response(HTTPStatus.MOVED_PERMANENTLY)
+            self.send_header("Location", "/coc/")
+            self.end_headers()
+            return
+        if self.path.startswith("/api/"):
+            self.server.paskutinis_ping = time.time()
+            if self.path == "/api/info":
+                self._json({"programa": "registratorius", "versija": VERSIJA, "coc": coc_aplankas() is not None,
+                            "robotas_veikia": robotas_veikia(), "atnaujinama": self.server.atnaujinama,
+                            "aplankas": str(ARCH)})
+            elif self.path == "/api/ping":
+                self._json({"ok": True})
+            elif self.path == "/api/siandien":
+                self._json(siandien())
+            else:
+                self._json({"klaida": "nėra"}, HTTPStatus.NOT_FOUND)
+            return
+        super().do_GET()
+
+    def do_POST(self):  # noqa: N802
+        if not self._leidziama() or self.headers.get("X-Registratorius") != "1":
+            self.send_error(HTTPStatus.FORBIDDEN)
+            return
+        ilgis = int(self.headers.get("Content-Length") or 0)
+        try:
+            duomenys = json.loads(self.rfile.read(ilgis) or b"{}") if ilgis else {}
+        except ValueError:
+            duomenys = {}
+        self.server.paskutinis_ping = time.time()
+        try:
+            if self.path == "/api/robotas":
+                naujas = paleisti_robota(str(duomenys.get("skirtukas", ""))[:20])
+                self._json({"ok": True, "naujas": naujas})
+            elif self.path == "/api/aplankas":
+                self._json({"ok": True, "kelias": atidaryti_aplanka(str(duomenys.get("kas", "")))})
+            elif self.path == "/api/atnaujinti":
+                if self.server.atnaujinama:
+                    self._json({"ok": False, "klaida": "jau atnaujinama"})
+                    return
+                self.server.atnaujinama = True
+                try:
+                    import atnaujinimas
+                    pakeisti = atnaujinimas.atnaujinti()
+                finally:
+                    self.server.atnaujinama = False
+                self._json({"ok": True, "pakeisti": pakeisti})
+            else:
+                self._json({"klaida": "nėra"}, HTTPStatus.NOT_FOUND)
+        except Exception as e:  # noqa: BLE001
+            log.exception("API %s", self.path)
+            self._json({"ok": False, "klaida": str(e)[:300]}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+
+def jau_veikia(uostas: int = UOSTAS) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{uostas}/api/info", timeout=2) as ats:
+            return json.loads(ats.read()).get("programa") == "registratorius"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def paleisti_serveri(uostas: int = UOSTAS) -> Serveris:
+    srv = Serveris(("127.0.0.1", uostas))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+# --- Langas --------------------------------------------------------------------------------
+
+def atidaryti_langa(uostas: int = UOSTAS) -> subprocess.Popen | None:
+    """Chrome / Edge „programos“ langas su atskiru profiliu (CoC sandėlio duomenys laikomi jame)."""
+    import tikrinimas
+    adresas = f"http://127.0.0.1:{uostas}/"
+    narsykle = tikrinimas.rasti_narsykle("chrome") or tikrinimas.rasti_narsykle("edge")
+    if narsykle is None:
+        import webbrowser
+        webbrowser.open(adresas)
+        return None
+    PROFILIS.mkdir(exist_ok=True)
+    return subprocess.Popen([str(narsykle[1]), f"--app={adresas}", f"--user-data-dir={PROFILIS}",
+                             "--no-first-run", "--no-default-browser-check", "--window-size=1440,920",
+                             "--disable-features=Translate"])
+
+
+def nuoroda_darbalaukyje() -> None:
+    """Vieną kartą sukuria „Registratorius“ nuorodą darbalaukyje (Windows)."""
+    if sys.platform != "win32":
+        return
+    try:
+        import robotas
+        nuoroda = robotas.darbalaukis() / "Registratorius.lnk"
+        if nuoroda.exists():
+            return
+        ikona = ARCH / "registratorius" / "ikona.ico"
+        tikslas = ARCH / "Registratorius.bat"
+        ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:NUORODA);"
+              "$s.TargetPath=$env:TIKSLAS;$s.WorkingDirectory=$env:DARBO;$s.WindowStyle=7;"
+              "if(Test-Path $env:IKONA){$s.IconLocation=$env:IKONA};$s.Save()")
+        aplinka = dict(os.environ, NUORODA=str(nuoroda), TIKSLAS=str(tikslas), DARBO=str(ARCH), IKONA=str(ikona))
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], env=aplinka,
+                       check=False, capture_output=True, timeout=30,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception as e:  # noqa: BLE001
+        log.warning("Nepavyko sukurti nuorodos: %s", e)
+
+
+def main() -> None:
+    logging.basicConfig(filename=str(ARCH / "registratorius.log"), level=logging.INFO,
+                        format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
+    if jau_veikia():
+        atidaryti_langa()  # antras paleidimas – tik dar vienas langas
+        return
+    srv = paleisti_serveri()
+    nuoroda_darbalaukyje()
+    atidaryti_langa()
+    log.info("Registratorius %s veikia http://127.0.0.1:%d", VERSIJA, UOSTAS)
+    # Serveris veikia, kol langas „gyvas“ (puslapis kas 15 s siunčia /api/ping) arba dirba robotas.
+    pradzia = time.time()
+    while True:
+        time.sleep(5)
+        tyla = time.time() - srv.paskutinis_ping
+        if robotas_veikia() or srv.atnaujinama:
+            continue
+        if tyla > 90 and time.time() - pradzia > 120:
+            break
+    srv.shutdown()
+
+
+if __name__ == "__main__":
+    main()

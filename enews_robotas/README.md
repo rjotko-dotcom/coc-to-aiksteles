@@ -14,6 +14,26 @@ Iš Excel sąrašo pats atlieka eNEWS (Nissan B2B) darbą kiekvienai naujai maš
 
 Jau nuspalvintų eilučių (žalių, oranžinių) robotas neliečia.
 
+
+## Registratorius – viena programa (1 etapas)
+
+**`Registratorius.bat`** (ir nuoroda „Registratorius“ darbalaukyje, sukuriama pirmą kartą)
+atidaro vieną langą su meniu: **Šiandien**, **Mašinos (eNEWS robotas)**, **Dokumentai → Excel**,
+**PDI lapai**, **CoC sandėlis** (su pažymų generavimu), **Nustatymai**.
+
+* Veikia tik šiame kompiuteryje ir be interneto: Python paleidžia vietinį serverį
+  `http://127.0.0.1:8765` (pasiekiamas tik iš šio kompiuterio), langas – Chrome / Edge
+  programos režimu su atskiru profiliu (`registratorius_profilis`).
+* CoC sandėlis – ta pati programa kaip svetainėje, tik iš šio kompiuterio
+  (atsiunčiama atnaujinimu į `coc_web`). CoC sandėlio duomenis iš senos svetainės perkelkite
+  vieną kartą: **Atsarginė kopija → Atsisiųsti** senoje ir **Įkelti** Registratoriuje.
+* eNEWS robotas kol kas atsidaro savo lange (mygtukais iš Registratoriaus) – kitame etape bus viduje.
+* **Nustatymai → Atnaujinti Registratorių** – atnaujina robotą ir CoC programą.
+
+Toliau: bendra mašinų bazė pagal VIN (mašinos kortelė: CoC, PDI, akumuliatorius, garantija,
+pažyma – kiekvienas žingsnis atskirai, CoC turėjimas nereiškia, kad reikia garantijos),
+roboto skiltys Registratoriaus lange, „Šiandien“ darbų sąrašas, el. pašto aplankas, ataskaitos.
+
 ## Excel
 
 Robotas naudoja jūsų dabartinį failą tokį, koks jis yra:

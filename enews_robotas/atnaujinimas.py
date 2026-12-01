@@ -16,7 +16,48 @@ FAILAI = [
     "netikras_enews.py", "atnaujinimas.py", "requirements.txt", "paleisti.bat", "README.md",
     "sablonas.xlsx", "bandymas/enews/hp_new.html", "bandymas/enews/pdi.html",
     "bandymas/enews/pranesimai.html", "spausdinimas.py", "eiga.py", "dokumentai.py",
+    "registratorius.py", "Registratorius.bat", "registratorius/index.html", "registratorius/app.js",
+    "registratorius/app.css", "registratorius/ikona.ico", "registratorius/inter.woff2",
 ]
+SAKA = "ccr-44a38a81-hew5zi"
+ZIP_ADRESAS = f"https://codeload.github.com/rjotko-dotcom/coc-to-aiksteles/zip/refs/heads/{SAKA}"
+VERSIJOS_ADRESAS = f"https://raw.githubusercontent.com/rjotko-dotcom/coc-to-aiksteles/{SAKA}/web/version.js"
+COC = ARCH / "coc_web"
+
+
+def atnaujinti_coc() -> bool:
+    """CoC programa (web/ aplankas, ~50 MB) – tik jei pasikeitė jos versija. Grąžina True, jei atnaujinta.
+    Pirma viskas išarchyvuojama į laikiną aplanką, tik tada pakeičiama – nutrūkus internetui sena lieka."""
+    import io
+    import shutil
+    import zipfile
+    with urllib.request.urlopen(VERSIJOS_ADRESAS, timeout=30) as ats:
+        nauja_versija = ats.read()
+    if (COC / "version.js").is_file() and (COC / "version.js").read_bytes() == nauja_versija:
+        return False
+    with urllib.request.urlopen(ZIP_ADRESAS, timeout=300) as ats:
+        archyvas = zipfile.ZipFile(io.BytesIO(ats.read()))
+    laikinas = ARCH / "coc_web.naujas"
+    shutil.rmtree(laikinas, ignore_errors=True)
+    kiek = 0
+    for vardas in archyvas.namelist():
+        dalys = vardas.split("/", 2)          # „coc-to-aiksteles-<šaka>/web/…“
+        if len(dalys) < 3 or dalys[1] != "web" or vardas.endswith("/") or ".." in dalys[2]:
+            continue
+        tikslas = laikinas / dalys[2]
+        tikslas.parent.mkdir(parents=True, exist_ok=True)
+        tikslas.write_bytes(archyvas.read(vardas))
+        kiek += 1
+    if kiek < 20 or not (laikinas / "sandelis" / "index.html").is_file():
+        shutil.rmtree(laikinas, ignore_errors=True)
+        raise RuntimeError("CoC programos archyvas neišsamus")
+    senas = ARCH / "coc_web.senas"
+    shutil.rmtree(senas, ignore_errors=True)
+    if COC.exists():
+        COC.rename(senas)
+    laikinas.rename(COC)
+    shutil.rmtree(senas, ignore_errors=True)
+    return True
 
 
 def atnaujinti() -> list[str]:
@@ -39,6 +80,11 @@ def atnaujinti() -> list[str]:
         kelias.parent.mkdir(parents=True, exist_ok=True)
         kelias.write_bytes(turinys)
         pakeisti.append(f)
+    try:
+        if atnaujinti_coc():
+            pakeisti.append("CoC programa")
+    except Exception as e:  # noqa: BLE001 – robotas atnaujintas ir be CoC dalies
+        pakeisti.append(f"(CoC programos atnaujinti nepavyko: {str(e)[:120]})")
     if "requirements.txt" in pakeisti:  # naujos bibliotekos (pvz. spausdinimui)
         import subprocess
         import sys

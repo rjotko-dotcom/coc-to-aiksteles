@@ -25,7 +25,8 @@ const ASSETS = [
 self.addEventListener("install", (event) => {{
   event.waitUntil(
     caches.open(VERSION)
-      .then((cache) => cache.addAll(ASSETS))
+      // Tiesiai iš svetainės (ne iš naršyklės atminties) – kitaip į naują kopiją galėtų patekti seni failai.
+      .then((cache) => cache.addAll(ASSETS.map((asset) => new Request(asset, {{ cache: "reload" }}))))
       .then(() => self.skipWaiting()),
   );
 }});
@@ -55,6 +56,15 @@ function isolate(response) {{
 
 self.addEventListener("fetch", (event) => {{
   if (event.request.method !== "GET") return;
+  // Naujos versijos patikrinimas (`version.js?patikra`) visada klausia
+  // svetainės: tik taip programa sužino, kad yra naujesnė versija, ir parodo
+  // „Atnaujinti“. Pats programos kodas (ir jo `version.js`) imamas iš įrašytos
+  // kopijos, kad sena programa nemanytų esanti nauja. Be interneto – kopija.
+  const url = new URL(event.request.url);
+  if (url.pathname.endsWith("/version.js") && url.searchParams.has("patikra")) {{
+    event.respondWith(fetch(event.request, {{ cache: "no-store" }}).catch(() => caches.match(event.request, {{ ignoreSearch: true }})));
+    return;
+  }}
   event.respondWith(
     caches.match(event.request, {{ ignoreSearch: true }}).then((cached) => {{
       if (cached) return isolate(cached);
@@ -82,7 +92,13 @@ def main() -> None:
         digest.update(path.relative_to(WEB).as_posix().encode())
         digest.update(str(path.stat().st_size).encode())
 
-    entries = ['  "./",', '  "./version.js",'] + [
+    # Katalogai su savo puslapiu (pvz. `sandelis/`) atidaromi adresu be
+    # `index.html` – jį irgi reikia turėti neprisijungus.
+    folders = sorted(
+        path.parent.relative_to(WEB).as_posix() for path in files
+        if path.name == "index.html" and path.parent != WEB
+    )
+    entries = ['  "./",', '  "./version.js",'] + [f'  "./{folder}/",' for folder in folders] + [
         f'  "./{path.relative_to(WEB).as_posix()}",' for path in files
     ]
     (WEB / "sw.js").write_text(
