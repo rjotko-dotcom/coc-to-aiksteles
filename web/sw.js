@@ -3,7 +3,7 @@
 // Kad programa veiktų be interneto, visi failai (įskaitant atpažinimo variklį
 // ir kalbos duomenis) įrašomi į naršyklės talpyklą iškart po pirmo atidarymo.
 
-const VERSION = "aikstele-7c0aff7bd837";
+const VERSION = "aikstele-04191f5af34c";
 const ASSETS = [
   "./",
   "./version.js",

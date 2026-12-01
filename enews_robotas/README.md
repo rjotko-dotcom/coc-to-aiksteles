@@ -29,6 +29,13 @@ atidaro vieną langą: **Šiandien**, **Mašinos**, **PDI lapai**, **CoC sandėl
   šiandien atsisiųstų sąrašas.
 * **CoC sandėlis** – ta pati programa kaip svetainėje, iš šio kompiuterio (atsiunčiama į `coc_web`).
   Duomenis iš senos svetainės perkelkite vieną kartą: Atsarginė kopija → Atsisiųsti / Įkelti.
+* **VIN paieška** (meniu viršuje arba Ctrl+K) – įvedus VIN pabaigą ar numerį rodoma mašinos kortelė:
+  kur guli CoC (aplankas, kodas) arba kam atiduotas, garantijos būsena roboto Excel'yje ir partijose,
+  atlikti žingsniai, PDI lapai ir sertifikatai (atidaromi paspaudus).
+* **Atsarginė kopija kasdien** – roboto Excel, nustatymai, profilis ir visas CoC sandėlis su PDF į
+  `OneDrive\Registratorius kopijos` (arba Dokumentai). CoC dalis – tuo pačiu formatu kaip sandėlio
+  duomenų aplankas, todėl atkuriama per CoC → „Atkurti iš aplanko“ → kopijų aplanke `coc`.
+* Po atnaujinimo Registratorius pats persikrauna į naują versiją.
 * **Nustatymai** – Excel ir stulpeliai, eNEWS, spausdinimas (planas, spausdintuvai, lipnaus nuostatos,
   bandomasis lapas), eNEWS užrašai, duomenys, atnaujinimas.
 * Veikia tik šiame kompiuteryje: vietinis serveris `http://127.0.0.1:8765`, langas – Chrome / Edge

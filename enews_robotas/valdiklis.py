@@ -428,7 +428,7 @@ def vinai_is_excel(kelias: str) -> list[str]:
 
 LAUKAI = ["EXCEL_FAILAS", "EXCEL_LAPAS", "STULP_VIN", "STULP_KODAS", "STULP_PDI_DATA", "STULP_GARANTIJA",
           "STULP_NUMERIS", "STULP_BUSENA", "PORTALO_ADRESAS", "NARSYKLE", "RIDA", "DATOS_FORMATAS",
-          "LAUKTI_SEK", "SAUGOTI_DIENU", "PDI_APLANKAS", "SPAUSDINTUVAS_PAPRASTAS", "SPAUSDINTUVAS_LIPNUS",
+          "LAUKTI_SEK", "SAUGOTI_DIENU", "PDI_APLANKAS", "ATSARGINIU_APLANKAS", "SPAUSDINTUVAS_PAPRASTAS", "SPAUSDINTUVAS_LIPNUS",
           "SPAUSDINIMO_PLANAS", "PAPRASTAS_SPALVOTAI", "KLAUSTI_PRIES_LIPNU", "TEKSTAI"]
 
 
@@ -580,3 +580,57 @@ def atidaryti_excel(bandymas: bool = False) -> None:
     if sys.platform == "win32":
         import os
         os.startfile(kelias)  # noqa: S606
+
+
+# --- VIN kortelė -------------------------------------------------------------------------------
+
+def vin_info(uzklausa: str) -> dict:
+    """Viskas, ką robotas žino apie mašiną: roboto Excel ir partijų eilutės, žingsniai, PDI lapai,
+    atsisiųsti sertifikatai. (CoC sandėlio duomenis prideda langas – jie naršyklės atmintyje.)"""
+    q = re.sub(r"[^A-Z0-9]", "", uzklausa.upper())
+    if len(q) < 4:
+        raise Klaida("Įveskite bent 4 VIN pabaigos simbolius arba numerį.")
+    N.perkrauti()
+    rasta: dict[str, dict] = {}
+
+    def irasas(vin: str) -> dict:
+        return rasta.setdefault(vin, {"vin": vin, "excel": [], "zingsniai": "", "pdi": [], "failai": []})
+
+    def tinka(m: Masina) -> bool:
+        return m.vin.endswith(q) or (len(q) >= 6 and q in m.vin) or m.numeris.replace(" ", "") == q
+
+    saltiniai = [(Path(N.EXCEL_FAILAS), "Roboto Excel")]
+    partijos = robotas.darbalaukis() / "eNEWS partijos"
+    if partijos.is_dir():
+        saltiniai += [(p, f"Partija {p.stem.replace('partija_', '')}") for p in
+                      sorted(partijos.glob("*.xlsx"), key=lambda p: p.stat().st_mtime, reverse=True)[:30]]
+    for kelias, pav in saltiniai:
+        if not kelias.is_file() or kelias.name.startswith("~$"):
+            continue
+        try:
+            for m in Sarasas(kelias, N).visos():
+                if tinka(m):
+                    irasas(m.vin)["excel"].append({
+                        "saltinis": pav, "failas": kelias.name, "eilute": m.eilute, "numeris": m.numeris,
+                        "kodas": "-".join(m.kodas), "pdi": m.pdi_data.strftime("%m.%d") if m.pdi_data else "",
+                        "tech": m.garantija.strftime("%m.%d") if m.garantija else "",
+                        "zyma": _zyma(m, []), "busena": m.busena})
+        except Exception:  # noqa: BLE001 – atidarytas ar svetimas Excel – praleidžiame
+            continue
+    pdi_baze = robotas.pdi_aplankas().parent
+    if pdi_baze.is_dir():
+        for f in pdi_baze.glob(f"*/PDI_*{q}*.pdf"):
+            vin = f.stem[4:].upper()
+            if vin.endswith(q) or q in vin:
+                irasas(vin)["pdi"].append({"data": f.parent.name, "kelias": str(f)})
+    if robotas.SPAUSDINTI.is_dir():
+        for f in robotas.SPAUSDINTI.glob(f"*{q}*.pdf"):
+            m = re.search(r"([A-HJ-NPR-Z0-9]{17})", f.name.upper())
+            if m and (m.group(1).endswith(q) or q in m.group(1)):
+                rusis = "Garantijos sertifikatas" if "-1-" in f.name else "TP planas" if "-2-" in f.name else f.name
+                irasas(m.group(1))["failai"].append({"pavadinimas": rusis, "kelias": str(f),
+                                                     "data": dt.datetime.fromtimestamp(f.stat().st_mtime).strftime("%Y-%m-%d")})
+    e = _eiga(False)
+    for vin, d in rasta.items():
+        d["zingsniai"] = e.santrauka(vin)
+    return {"q": q, "masinos": list(rasta.values())}

@@ -112,3 +112,40 @@ def test_profilis(srv, tmp_path, monkeypatch):
     with _get(srv, "/api/profilis/nuotrauka") as a:
         assert a.headers["Content-Type"] == "image/jpeg" and a.read() == buf.getvalue()
     assert _post(srv, "/api/profilis", {"nuotrauka": ""})["nuotrauka"] is False
+
+
+def test_atsargine_kopija(srv, tmp_path, monkeypatch):
+    import zipfile
+    import nustatymai
+    monkeypatch.setattr(registratorius, "kopiju_aplankas", lambda: tmp_path / "kop")
+    excel = tmp_path / "masinos.xlsx"
+    excel.write_bytes(b"xlsx")
+    monkeypatch.setattr(nustatymai, "perkrauti", lambda: None)
+    monkeypatch.setattr(nustatymai, "EXCEL_FAILAS", str(excel))
+    assert _post(srv, "/api/kopija/coc", {"records": [{"id": "a1", "vin": "TESTA000000000002", "thumb": "x"}]})["irasu"] == 1
+    req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/kopija/coc_pdf/a1", data=b"%PDF-1.4 x",
+                                 method="POST", headers={"X-Registratorius": "1"})
+    assert json.loads(urllib.request.urlopen(req, timeout=10).read())["ok"]
+    d = _post(srv, "/api/kopija/robotas", {})
+    assert d["coc_pdf"] == ["a1"] and d["paskutine"]
+    sandelis = json.loads((tmp_path / "kop" / "coc" / "sandelis.json").read_text(encoding="utf-8"))
+    assert sandelis["version"] == 1 and "thumb" not in sandelis["records"][0]     # tas pats formatas kaip sandėlio aplankas
+    assert "excel/masinos.xlsx" in zipfile.ZipFile(d["zip"]).namelist()
+    bad = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/kopija/coc_pdf/..%2Fx", data=b"%PDF",
+                                 method="POST", headers={"X-Registratorius": "1"})
+    with pytest.raises(urllib.error.HTTPError):
+        urllib.request.urlopen(bad, timeout=10)
+
+
+def test_vin_kortele(srv, tmp_path, monkeypatch):
+    pytest.importorskip("playwright")
+    import robotas
+    monkeypatch.setattr(robotas, "SPAUSDINTI", tmp_path)
+    (tmp_path / "AAA009-TESTA000000000009-1-sertifikatas.pdf").write_bytes(b"%PDF")
+    with _get(srv, "/api/v/vin?q=000009") as a:
+        d = json.loads(a.read())
+    m = next(x for x in d["masinos"] if x["vin"] == "TESTA000000000009")
+    assert m["failai"][0]["pavadinimas"] == "Garantijos sertifikatas"
+    with pytest.raises(urllib.error.HTTPError) as e:
+        _get(srv, "/api/v/vin?q=12")
+    assert e.value.code in (400, 500)

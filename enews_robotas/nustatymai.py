@@ -31,6 +31,7 @@ NUMATYTIEJI = {
     "DATOS_FORMATAS": "%d/%m/%Y",   # 22/09/2026
     "LAUKTI_SEK": 20,
     "SAUGOTI_DIENU": 30,
+    "ATSARGINIU_APLANKAS": "",      # tuščias – OneDrive (arba Dokumentai)\Registratorius kopijos
     "PDI_APLANKAS": "",             # PDI lapams; tuščias – Darbalaukis\PDI lapai            # po tiek dienų trinami seni PDF ir klaidų nuotraukos (0 – netrinti)
 
     # --- Spausdinimas ---

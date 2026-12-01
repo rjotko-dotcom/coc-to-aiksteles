@@ -19,6 +19,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -30,7 +31,7 @@ from pathlib import Path
 
 ARCH = Path(__file__).resolve().parent
 UOSTAS = 8765
-VERSIJA = "1.2"
+VERSIJA = "1.3"
 SASAJA = ARCH / "registratorius"
 PROFILIS = ARCH / "registratorius_profilis"
 log = logging.getLogger("registratorius")
@@ -126,6 +127,7 @@ def atidaryti_aplanka(kas: str) -> str:
         "spausdinti": robotas.SPAUSDINTI,
         "excel": Path(N.EXCEL_FAILAS).parent,
         "programa": ARCH,
+        "kopijos": kopiju_aplankas(),
     }
     kelias = keliai.get(kas)
     if kelias is None:
@@ -183,6 +185,101 @@ def issaugoti_profili(d: dict) -> dict:
     return profilis()
 
 
+# --- Atsarginės kopijos (kasdien) -------------------------------------------------------------
+
+def kopiju_aplankas() -> Path:
+    import nustatymai as N
+    N.perkrauti()
+    nurodytas = str(getattr(N, "ATSARGINIU_APLANKAS", "") or "").strip()
+    if nurodytas:
+        return Path(nurodytas)
+    onedrive = os.environ.get("OneDrive") or os.environ.get("OneDriveCommercial")
+    baze = Path(onedrive) if onedrive and Path(onedrive).is_dir() else Path.home() / "Documents"
+    return baze / "Registratorius kopijos"
+
+
+def kopijos_busena() -> dict:
+    aplankas = kopiju_aplankas()
+    f = aplankas / "kopija.json"
+    d = {}
+    if f.is_file():
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            d = {}
+    pdf = aplankas / "coc" / "pdf"
+    return {"aplankas": str(aplankas), "paskutine": d.get("paskutine", ""), "siandien": dt.date.today().isoformat(),
+            "coc_pdf": sorted(p.stem for p in pdf.glob("*.pdf")) if pdf.is_dir() else []}
+
+
+def kopija_coc_sarasas(d: dict) -> dict:
+    """CoC sandėlio sąrašas – tuo pačiu formatu kaip sandėlio „duomenų aplankas“ (atkuriama „Atkurti iš aplanko“)."""
+    aplankas = kopiju_aplankas() / "coc"
+    aplankas.mkdir(parents=True, exist_ok=True)
+    irasai = [{k: v for k, v in r.items() if k not in ("thumb", "snippets")} for r in d.get("records") or []]
+    turinys = json.dumps({"version": 1, "saved": dt.datetime.now().isoformat(), "settings": d.get("settings") or {},
+                          "records": irasai}, ensure_ascii=False, indent=1)
+    laikinas = aplankas / "sandelis.json.tmp"
+    laikinas.write_text(turinys, encoding="utf-8")
+    laikinas.replace(aplankas / "sandelis.json")
+    return {"irasu": len(irasai)}
+
+
+def kopija_coc_pdf(irasas: str, turinys: bytes) -> None:
+    if not re.fullmatch(r"[A-Za-z0-9_\-]{1,80}", irasas) or not turinys.startswith(b"%PDF"):
+        raise ValueError("netinkamas PDF")
+    aplankas = kopiju_aplankas() / "coc" / "pdf"
+    aplankas.mkdir(parents=True, exist_ok=True)
+    (aplankas / f"{irasas}.pdf").write_bytes(turinys)
+
+
+def kopija_roboto() -> dict:
+    """Roboto Excel, nustatymai, eiga, profilis, spausdintuvo nuostatos – vienas ZIP per dieną (laikoma 30)."""
+    import zipfile
+    import nustatymai as N
+    N.perkrauti()
+    aplankas = kopiju_aplankas() / "robotas"
+    aplankas.mkdir(parents=True, exist_ok=True)
+    zipas = aplankas / f"kopija_{dt.date.today():%Y-%m-%d}.zip"
+    failai: list[tuple[Path, str]] = []
+    excel = Path(N.EXCEL_FAILAS)
+    if excel.is_file():
+        failai.append((excel, f"excel/{excel.name}"))
+    for vardas in ("nustatymai.json", "eiga.json"):
+        if (ARCH / vardas).is_file():
+            failai.append((ARCH / vardas, vardas))
+    for katalogas in ("profilis", "spausdintuvo_nuostatos"):
+        for f in (ARCH / katalogas).glob("*") if (ARCH / katalogas).is_dir() else []:
+            if f.is_file():
+                failai.append((f, f"{katalogas}/{f.name}"))
+    laikinas = zipas.with_suffix(".tmp")
+    with zipfile.ZipFile(laikinas, "w", zipfile.ZIP_DEFLATED) as z:
+        for f, vardas in failai:
+            try:
+                z.write(f, vardas)
+            except OSError:
+                pass  # pvz. Excel atidarytas – praleidžiama
+    laikinas.replace(zipas)
+    for senas in sorted(aplankas.glob("kopija_*.zip"))[:-30]:
+        senas.unlink(missing_ok=True)
+    (kopiju_aplankas() / "kopija.json").write_text(json.dumps({"paskutine": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}),
+                                                   encoding="utf-8")
+    log.info("Atsarginė kopija: %s", zipas)
+    return {"zip": str(zipas), **kopijos_busena()}
+
+
+# --- Failų atidarymas (tik roboto aplankai) ---------------------------------------------------
+
+def atidaryti_faila(kelias: str) -> None:
+    import robotas
+    f = Path(kelias).resolve()
+    leidziami = [robotas.SPAUSDINTI.resolve(), robotas.pdi_aplankas().parent.resolve(), kopiju_aplankas().resolve()]
+    if not f.is_file() or not any(b == f.parent or b in f.parents for b in leidziami):
+        raise ValueError("failas nerastas")
+    if sys.platform == "win32":
+        os.startfile(f)  # noqa: S606
+
+
 # --- Roboto API (valdiklis.py) ----------------------------------------------------------------
 
 def _b(d: dict, k: str) -> bool:
@@ -202,6 +299,8 @@ def _roboto_get(veiksmas: str, q: dict) -> dict:
         return v.masinos(q.get("bandymas", ["0"])[0] == "1")
     if veiksmas == "nustatymai":
         return v.nustatymai()
+    if veiksmas == "vin":
+        return v.vin_info(q.get("q", [""])[0])
     raise KeyError(veiksmas)
 
 
@@ -250,12 +349,15 @@ def roboto_dirba() -> bool:
 
 class Serveris(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = False
+    # Windows'e SO_REUSEADDR leistų dviem programoms klausytis to paties uosto – ten neįjungiame
+    allow_reuse_address = sys.platform != "win32"
 
     def __init__(self, adresas):
         super().__init__(adresas, Uzklausa)
         self.paskutinis_ping = time.time()
         self.atnaujinama = False
+        self.isjungti = threading.Event()
+        self.perkrauti = False
 
 
 class Uzklausa(SimpleHTTPRequestHandler):
@@ -326,6 +428,8 @@ class Uzklausa(SimpleHTTPRequestHandler):
                 self._json(siandien())
             elif self.path == "/api/profilis":
                 self._json(profilis())
+            elif self.path == "/api/kopija":
+                self._json(kopijos_busena())
             elif self.path.startswith("/api/profilis/nuotrauka"):
                 f = _nuotrauka()
                 if f is None:
@@ -344,6 +448,15 @@ class Uzklausa(SimpleHTTPRequestHandler):
                     self._json(_roboto_get(dalis.path[len("/api/v/"):], parse_qs(dalis.query)))
                 except KeyError:
                     self._json({"klaida": "nėra"}, HTTPStatus.NOT_FOUND)
+                except ImportError:
+                    self._json({"ok": False, "klaida": "Trūksta roboto failų – Nustatymai → Atnaujinimas."},
+                               HTTPStatus.BAD_REQUEST)
+                except Exception as e:  # noqa: BLE001 – valdiklis.Klaida ir kt.
+                    tipas = type(e).__name__
+                    if tipas != "Klaida":
+                        log.exception("API %s", self.path)
+                    self._json({"ok": False, "klaida": str(e)[:300]},
+                               HTTPStatus.BAD_REQUEST if tipas == "Klaida" else HTTPStatus.INTERNAL_SERVER_ERROR)
             else:
                 self._json({"klaida": "nėra"}, HTTPStatus.NOT_FOUND)
             return
@@ -354,6 +467,16 @@ class Uzklausa(SimpleHTTPRequestHandler):
             self.send_error(HTTPStatus.FORBIDDEN)
             return
         ilgis = int(self.headers.get("Content-Length") or 0)
+        if ilgis > 60_000_000:
+            self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            return
+        if self.path.startswith("/api/kopija/coc_pdf/"):
+            try:
+                kopija_coc_pdf(self.path.rsplit("/", 1)[-1], self.rfile.read(ilgis))
+                self._json({"ok": True})
+            except (ValueError, OSError) as e:
+                self._json({"ok": False, "klaida": str(e)}, HTTPStatus.BAD_REQUEST)
+            return
         try:
             duomenys = json.loads(self.rfile.read(ilgis) or b"{}") if ilgis else {}
         except ValueError:
@@ -362,6 +485,23 @@ class Uzklausa(SimpleHTTPRequestHandler):
         try:
             if self.path == "/api/profilis":
                 self._json({"ok": True, **issaugoti_profili(duomenys)})
+            elif self.path == "/api/kopija/coc":
+                self._json({"ok": True, **kopija_coc_sarasas(duomenys)})
+            elif self.path == "/api/kopija/robotas":
+                self._json({"ok": True, **kopija_roboto()})
+            elif self.path == "/api/atidaryti_faila":
+                atidaryti_faila(str(duomenys.get("kelias", "")))
+                self._json({"ok": True})
+            elif self.path == "/api/isjungti":
+                self._json({"ok": True})
+                self.server.isjungti.set()
+            elif self.path == "/api/perkrauti":
+                if roboto_dirba():
+                    self._json({"ok": False, "klaida": "Robotas dirba – perkraukite jam baigus."})
+                    return
+                self._json({"ok": True})
+                self.server.perkrauti = True
+                self.server.isjungti.set()
             elif self.path.startswith("/api/v/"):
                 try:
                     import valdiklis
@@ -398,16 +538,47 @@ class Uzklausa(SimpleHTTPRequestHandler):
             self._json({"ok": False, "klaida": str(e)[:300]}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
 
-def jau_veikia(uostas: int = UOSTAS) -> bool:
+def veikianti_versija(uostas: int = UOSTAS) -> str | None:
+    """Jau veikiančio Registratoriaus versija (None – neveikia)."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{uostas}/api/info", timeout=2) as ats:
-            return json.loads(ats.read()).get("programa") == "registratorius"
+            d = json.loads(ats.read())
+            return str(d.get("versija", "?")) if d.get("programa") == "registratorius" else None
     except Exception:  # noqa: BLE001
-        return False
+        return None
+
+
+def jau_veikia(uostas: int = UOSTAS) -> bool:
+    return veikianti_versija(uostas) is not None
+
+
+def isjungti_sena(uostas: int = UOSTAS) -> None:
+    """Po atnaujinimo dar gali veikti sena versija – paprašome išsijungti (seną – priverstinai)."""
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{uostas}/api/isjungti", data=b"{}", method="POST",
+                                     headers={"X-Registratorius": "1", "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=3).read()
+    except Exception:  # noqa: BLE001 – senoje versijoje šito nėra
+        if sys.platform == "win32":
+            ps = (f"Get-NetTCPConnection -LocalPort {uostas} -State Listen -ErrorAction SilentlyContinue | "
+                  "ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }")
+            subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=30,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    for _ in range(40):
+        if not jau_veikia(uostas):
+            return
+        time.sleep(0.25)
 
 
 def paleisti_serveri(uostas: int = UOSTAS) -> Serveris:
-    srv = Serveris(("127.0.0.1", uostas))
+    for bandymas in range(40):  # po perkrovimo uostas gali būti atlaisvinamas dar kelias sekundes
+        try:
+            srv = Serveris(("127.0.0.1", uostas))
+            break
+        except OSError:
+            if bandymas == 39 or uostas == 0:
+                raise
+            time.sleep(0.25)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
@@ -460,23 +631,36 @@ def main() -> None:
         sys.stderr = sys.stderr or isvestis
     logging.basicConfig(filename=str(ARCH / "registratorius.log"), level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
-    if jau_veikia():
+    perkrauta = "--perkrauta" in sys.argv
+    if perkrauta:
+        for _ in range(60):  # laukiame, kol sena kopija atlaisvins uostą
+            if not jau_veikia():
+                break
+            time.sleep(0.25)
+    versija = veikianti_versija()
+    if versija == VERSIJA:
         atidaryti_langa()  # antras paleidimas – tik dar vienas langas
         return
+    if versija is not None:
+        log.info("Veikia sena versija %s – išjungiama", versija)
+        isjungti_sena()
     srv = paleisti_serveri()
     nuoroda_darbalaukyje()
-    atidaryti_langa()
+    if not perkrauta:
+        atidaryti_langa()
     log.info("Registratorius %s veikia http://127.0.0.1:%d", VERSIJA, UOSTAS)
     # Serveris veikia, kol langas „gyvas“ (puslapis kas 15 s siunčia /api/ping) arba dirba robotas.
     pradzia = time.time()
-    while True:
-        time.sleep(5)
+    while not srv.isjungti.wait(5):
         tyla = time.time() - srv.paskutinis_ping
         if robotas_veikia() or srv.atnaujinama or roboto_dirba():
             continue
         if tyla > 90 and time.time() - pradzia > 120:
             break
     srv.shutdown()
+    srv.server_close()
+    if srv.perkrauti:  # po atnaujinimo – nauja versija (langas lieka atidarytas ir persikrauna pats)
+        subprocess.Popen([_pythonw(), str(ARCH / "registratorius.py"), "--perkrauta"], cwd=str(ARCH))
 
 
 if __name__ == "__main__":

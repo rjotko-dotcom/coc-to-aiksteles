@@ -138,15 +138,14 @@ if ("Notification" in window && Notification.permission === "default") {
 let profilioDuom = {};
 async function profilisRodyti() {
   try { profilioDuom = await api("profilis"); } catch { return; }
-  $("pr-vardas").textContent = profilioDuom.vardas || "Registratorius";
-  $("pr-imone").textContent = profilioDuom.imone || "Fakto Auto";
+  $("pr-vardas").textContent = profilioDuom.vardas || "Jūsų vardas";
   const foto = profilioDuom.nuotrauka ? `url("/api/profilis/nuotrauka?${Date.now()}")` : "";
   for (const id of ["avatar", "pr-foto"]) {
     $(id).style.backgroundImage = foto; $(id).classList.toggle("foto", !!foto);
   }
 }
 function profilisIPapildyma() {
-  $("pr-in-vardas").value = profilioDuom.vardas || ""; $("pr-in-imone").value = profilioDuom.imone || "";
+  $("pr-in-vardas").value = profilioDuom.vardas || "";
 }
 function sumazinti(failas, dydis = 320) {
   return new Promise((resolve, reject) => {
@@ -173,9 +172,140 @@ $("pr-failas").addEventListener("change", async (ev) => {
 });
 $("pr-salinti").onclick = async () => { await api("profilis", { nuotrauka: "" }); profilisRodyti(); };
 $("pr-saugoti").onclick = async () => {
-  try { await api("profilis", { vardas: $("pr-in-vardas").value, imone: $("pr-in-imone").value }); await profilisRodyti(); toast("Profilis išsaugotas"); }
+  try { await api("profilis", { vardas: $("pr-in-vardas").value }); await profilisRodyti(); toast("Profilis išsaugotas"); }
   catch (e) { toast(e.message, true); }
 };
+
+// ---------- CoC sandėlio duomenys (ta pati naršyklės atmintis) ----------
+async function cocIrasai() {
+  try {
+    if (indexedDB.databases && !(await indexedDB.databases()).some((d) => d.name === "coc-sandelis")) return [];
+    const db = await new Promise((ok, ne) => { const q = indexedDB.open("coc-sandelis"); q.onsuccess = () => ok(q.result); q.onerror = () => ne(q.error); });
+    if (!db.objectStoreNames.contains("records")) { db.close(); return []; }
+    const visi = await new Promise((ok, ne) => { const q = db.transaction("records").objectStore("records").getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => ne(q.error); });
+    db.close();
+    return visi;
+  } catch { return []; }
+}
+async function cocPdf(id) {
+  const db = await new Promise((ok, ne) => { const q = indexedDB.open("coc-sandelis"); q.onsuccess = () => ok(q.result); q.onerror = () => ne(q.error); });
+  try {
+    return await new Promise((ok, ne) => { const q = db.transaction("pdfs").objectStore("pdfs").get(id); q.onsuccess = () => ok(q.result); q.onerror = () => ne(q.error); });
+  } finally { db.close(); }
+}
+async function cocSkaicius() {
+  const visi = await cocIrasai();
+  const turimi = visi.filter((r) => r.status === "turimas").length;
+  $("nav-coc").textContent = turimi || "";
+}
+
+// ---------- VIN paieška ----------
+const cocAplankas = (r) => String(r.folder || "").trim() || r.model || "—";
+function atvertiPaieska() {
+  $("paieska").hidden = false; $("paieska-q").focus(); $("paieska-q").select();
+}
+$("paieska-atidaryti").onclick = atvertiPaieska;
+$("paieska").addEventListener("click", (ev) => { if (ev.target.id === "paieska") $("paieska").hidden = true; });
+document.addEventListener("keydown", (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); atvertiPaieska(); }
+  else if (ev.key === "Escape") { $("paieska").hidden = true; $("excel-menu").hidden = true; }
+});
+let paieskosLaikas;
+$("paieska-q").addEventListener("input", () => { clearTimeout(paieskosLaikas); paieskosLaikas = setTimeout(ieskoti, 250); });
+
+async function ieskoti() {
+  const q = $("paieska-q").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const out = $("paieska-r");
+  if (q.length < 4) { out.innerHTML = `<p class="muted hint">Įveskite bent 4 simbolius.</p>`; return; }
+  let robotui = { masinos: [] };
+  try { robotui = await api(`v/vin?q=${encodeURIComponent(q)}`); } catch { /* tik CoC */ }
+  const coc = (await cocIrasai()).filter((r) => { const v = String(r.vin || "").toUpperCase(); return v.endsWith(q) || (q.length >= 6 && v.includes(q)); });
+  const pagal = new Map();
+  for (const m of robotui.masinos) pagal.set(m.vin, { vin: m.vin, robotas: m, coc: [] });
+  for (const r of coc) { const v = String(r.vin).toUpperCase(); if (!pagal.has(v)) pagal.set(v, { vin: v, robotas: null, coc: [] }); pagal.get(v).coc.push(r); }
+  const visi = [...pagal.values()];
+  if ($("paieska-q").value.toUpperCase().replace(/[^A-Z0-9]/g, "") !== q) return;
+  if (!visi.length) { out.innerHTML = `<p class="muted hint">Nieko nerasta pagal „${esc(q)}“.</p>`; return; }
+  out.innerHTML = visi.length > 1 && visi.length <= 30
+    ? `<p class="muted hint">Rasta: ${visi.length}</p>${visi.map(vinKortele).join("")}`
+    : visi.slice(0, 30).map(vinKortele).join("");
+}
+
+function vinKortele(x) {
+  const coc = x.coc.slice().sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")))[0];
+  const rob = x.robotas || { excel: [], pdi: [], failai: [], zingsniai: "" };
+  const ex = rob.excel[0];
+  const modelis = coc ? [coc.make, coc.model].filter(Boolean).join(" ") : "";
+  const numeris = ex?.numeris || "";
+  let cocBox;
+  if (!coc) cocBox = `<div class="big">Nėra sandėlyje</div><p>Šio VIN CoC neįkeltas</p>`;
+  else if (coc.status === "atiduotas") cocBox = `<div class="big">Atiduotas</div><p>${esc(coc.given_date || "")}${coc.given_to ? ` – ${esc(coc.given_to)}` : ""}</p>`;
+  else cocBox = `<div class="big">${coc.status === "turimas" ? "Guli" : "Tikrinamas"}: ${esc(cocAplankas(coc))}</div><p>${coc.binder ? `Aplanko kodas <b>${esc(coc.binder)}</b> · ` : ""}įkeltas ${esc(String(coc.added || "").slice(0, 10))}</p>`;
+  const [cls, pav] = ex ? (ZYMOS[ex.zyma] || ["", ex.zyma]) : ["", ""];
+  const garBox = ex
+    ? `<div class="big"><span class="pill ${cls}">${esc(pav)}</span></div><p>${esc(ex.saltinis)}, ${ex.eilute} eil. · kodas <span class="mono">${esc(ex.kodas)}</span></p><p>PDI ${esc(ex.pdi || "—")} · tech. pradžia ${esc(ex.tech || "—")}</p>${rob.zingsniai ? `<p>${esc(rob.zingsniai)}</p>` : ""}${ex.busena ? `<p>${esc(ex.busena)}</p>` : ""}`
+    : `<div class="big">Nėra Excel'yje</div><p>Roboto Excel ir partijose nerasta</p>`;
+  const failai = [...rob.pdi.map((f) => ({ pav: `PDI lapas ${f.data}`, kelias: f.kelias })), ...rob.failai.map((f) => ({ pav: `${f.pavadinimas} ${f.data}`, kelias: f.kelias }))];
+  return `<div class="vin-card">
+    <h4>${esc(x.vin)}</h4>
+    <p class="vin-sub">${esc([modelis, numeris, coc?.coc?.colour].filter(Boolean).join(" · ") || "—")}</p>
+    <div class="vin-grid">
+      <div class="vin-box"><small>CoC</small>${cocBox}${coc ? `<div class="row-btns"><button class="btn sm" data-coc-pdf="${esc(coc.id)}"><svg><use href="#i-file"/></svg>Atidaryti CoC</button></div>` : ""}</div>
+      <div class="vin-box"><small>Garantija</small>${garBox}</div>
+      <div class="vin-box wide"><small>Failai</small>${failai.length ? `<div class="vin-files">${failai.map((f) => `<button data-failas="${esc(f.kelias)}"><svg><use href="#i-file"/></svg>${esc(f.pav)}</button>`).join("")}</div>` : `<p>PDI lapų ir sertifikatų nerasta</p>`}</div>
+    </div></div>`;
+}
+$("paieska-r").addEventListener("click", async (ev) => {
+  const f = ev.target.closest("[data-failas]");
+  const c = ev.target.closest("[data-coc-pdf]");
+  try {
+    if (f) await api("atidaryti_faila", { kelias: f.dataset.failas });
+    if (c) {
+      const baitai = await cocPdf(c.dataset.cocPdf);
+      if (!baitai) return toast("PDF nerastas", true);
+      window.open(URL.createObjectURL(new Blob([baitai], { type: "application/pdf" })), "_blank");
+    }
+  } catch (e) { toast(e.message, true); }
+});
+
+// ---------- Excel meniu ----------
+$("excel-chip").addEventListener("click", (ev) => { ev.stopPropagation(); $("excel-menu").hidden = !$("excel-menu").hidden; });
+document.addEventListener("click", (ev) => { if (!ev.target.closest(".excel-box")) $("excel-menu").hidden = true; });
+$("excel-menu").addEventListener("click", () => { $("excel-menu").hidden = true; });
+
+// ---------- Atsarginė kopija (kasdien) ----------
+async function kopija(priverstinai = false) {
+  const mini = $("backup-mini");
+  try {
+    const b = await api("kopija");
+    if (!priverstinai && b.paskutine.startsWith(b.siandien)) { rodytiKopija(b); return; }
+    $("backup-mini-t").textContent = "Daroma kopija…";
+    const irasai = await cocIrasai();
+    if (irasai.length) {
+      await api("kopija/coc", { records: irasai });
+      const yra = new Set(b.coc_pdf);
+      for (const r of irasai) {
+        if (yra.has(r.id)) continue;
+        const baitai = await cocPdf(r.id);
+        if (!baitai) continue;
+        await fetch(`/api/kopija/coc_pdf/${encodeURIComponent(r.id)}`, { method: "POST", headers: { "X-Registratorius": "1", "Content-Type": "application/pdf" }, body: baitai });
+      }
+    }
+    rodytiKopija(await api("kopija/robotas", {}));
+    if (priverstinai) toast("Atsarginė kopija padaryta");
+  } catch (e) {
+    mini.className = "backup-mini bad"; $("backup-mini-t").textContent = "Kopija nepavyko";
+    if (priverstinai) toast(e.message, true);
+  }
+}
+function rodytiKopija(b) {
+  $("backup-mini").className = `backup-mini ${b.paskutine ? "ok" : "bad"}`;
+  $("backup-mini-t").textContent = b.paskutine ? `Kopija ${b.paskutine.slice(5)}` : "Kopijos dar nėra";
+  $("kopija-info").textContent = `Kasdien automatiškai: roboto Excel, nustatymai, profilis ir CoC sandėlis su PDF. Paskutinė: ${b.paskutine || "dar nedaryta"} · ${b.aplankas}`;
+  kopija.aplankas = b.aplankas;
+}
+$("kopija-dabar").onclick = () => kopija(true);
+$("kopija-aplankas").onclick = () => api("aplankas", { kas: "kopijos" }).catch((e) => toast(e.message, true));
 
 // ---------- Mašinos ----------
 const M = { eilutes: [], filtras: "visos", pazymetos: new Set() };
@@ -192,6 +322,8 @@ async function masinos(tyliai = false) {
     $("excel-vardas").textContent = r.excel_pavadinimas; $("excel-kelias").textContent = r.excel;
     M.eilutes = r.eilutes; M.klaida = r.klaida;
     piestiLentele();
+    const paruosta = M.eilutes.filter((e) => ["paruosta", "perspejimas"].includes(e.zyma)).length;
+    $("nav-masinos").textContent = paruosta || ""; $("nav-masinos").classList.toggle("hot", paruosta > 0);
   } catch (e) { if (!tyliai) toast(e.message, true); }
 }
 
@@ -382,6 +514,7 @@ async function pdiInfo() {
     $("pdi-failai").innerHTML = r.siandien.length ? r.siandien.map((f) => `<li><span class="mono">${esc(f.vardas)}</span><small>${esc(f.laikas)}</small></li>`).join("")
       : `<li class="muted">Šiandien dar nieko</li>`;
     $("pdi-aplankas").textContent = r.aplankas;
+    $("nav-pdi").textContent = r.siandien.length || "";
   } catch { /* nieko */ }
 }
 $("pdi-vinai").value = saug.get("pdi-vinai", "");
@@ -486,7 +619,14 @@ $("atnaujinti").onclick = async () => {
   const b = $("atnaujinti"); b.disabled = true; $("atn-rez").textContent = "Atnaujinama… (gali užtrukti kelias minutes)";
   try {
     const r = await api("atnaujinti", {});
-    $("atn-rez").textContent = r.pakeisti.length ? `Atnaujinta: ${r.pakeisti.join(", ")}\nUždarykite Registratorių ir atidarykite iš naujo.` : "Jau naujausia versija.";
+    if (!r.pakeisti.length) { $("atn-rez").textContent = "Jau naujausia versija."; b.disabled = false; return; }
+    $("atn-rez").textContent = `Atnaujinta: ${r.pakeisti.join(", ")}\nPaleidžiama nauja versija…`;
+    const sena = (await api("info")).versija;
+    await api("perkrauti", {});
+    for (let i = 0; i < 60; i += 1) {
+      await new Promise((ok) => setTimeout(ok, 1000));
+      try { const x = await api("info"); if (x.versija !== sena || i > 8) { location.reload(); return; } } catch { /* dar keliasi */ }
+    }
   } catch (e) { $("atn-rez").textContent = `Nepavyko: ${e.message}`; }
   b.disabled = false;
 };
@@ -496,4 +636,8 @@ api("info").then((i) => { $("v-versija").textContent = `Registratorius ${i.versi
 setInterval(() => api("ping").catch(() => {}), 15000);
 ivykiai();
 profilisRodyti();
+cocSkaicius();
+setInterval(cocSkaicius, 60000);
+setTimeout(() => kopija(), 8000);
+setInterval(() => kopija(), 3600000);
 rodyti(location.hash.slice(1) || saug.get("puslapis", "masinos"));
