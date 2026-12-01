@@ -49,7 +49,7 @@
     <a class="profile" href="#nustatymai" data-page="nustatymai" title="Profilis ir nustatymai">
       <span class="avatar" id="avatar"><svg viewBox="0 0 24 24"><path d="M5 17h14M3 17v-5l2.2-5.2A2 2 0 0 1 7 5.5h10a2 2 0 0 1 1.8 1.3L21 12v5M3 12h18"/></svg></span>
       <span class="who"><b id="pr-vardas">Registratorius</b><small>Registratorius</small></span>
-      <svg class="gear"><use href="#i-gear"/></svg>
+      <svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><g><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></g></svg>
     </a>
     <button class="search" id="paieska-atidaryti"><svg><use href="#i-search"/></svg><span>Ieškoti VIN ar numerio</span><kbd>Ctrl K</kbd></button>
     <nav>
@@ -130,7 +130,8 @@
           </div>
         </div>
         <aside class="log-card">
-          <div class="card-h"><h3>Eiga</h3><button class="link" id="valyti-zurnala">Valyti</button></div>
+          <button class="log-rail" id="eiga-isskleisti" title="Rodyti eigą"><svg><use href="#i-list"/></svg><span>Eiga</span><i class="dot" id="eiga-nauja" hidden></i></button>
+          <div class="card-h"><h3>Eiga</h3><span><button class="link" id="valyti-zurnala">Valyti</button><button class="icon-btn" id="eiga-suskleisti" title="Suskleisti"><svg><use href="#i-next"/></svg></button></span></div>
           <div class="log" id="zurnalas"></div>
         </aside>
       </div>

@@ -78,6 +78,7 @@ function zurnalas(eil) {
   z.appendChild(p);
   if (z.childElementCount > 800) z.firstChild.remove();
   if (apacioje) z.scrollTop = z.scrollHeight;
+  if (document.querySelector(".work").classList.contains("suskleista")) $("eiga-nauja").hidden = false;
 }
 
 function rodytiBusena() {
@@ -99,6 +100,7 @@ async function ivykiai() {
     for (const iv of r.ivykiai) {
       B.nuo = iv.id;
       if (iv.tipas === "log") zurnalas(iv);
+      else if (iv.tipas === "pradeta") eigaSuskleista(false, false);
       else if (iv.tipas === "busena") { atnaujintiEilute(iv); }
       else if (iv.tipas === "ataskaita") pranesti("Darbas baigtas", esc(iv.tekstas));
       else if (iv.tipas === "baigta") { lentele = true; if (iv.darbas === "pdi") pdiInfo(); }
@@ -398,6 +400,15 @@ for (const id of ["m-zingsniais", "m-pazymetos", "m-perziura", "m-bandymas"]) {
   $(id).addEventListener("change", () => { saug.set(id, $(id).checked); if (id === "m-bandymas") { $("b-kopija").hidden = !$(id).checked; masinos(); } });
 }
 $("b-kopija").hidden = !$("m-bandymas").checked;
+// eigos skydelis: suskleidžiamas; dirbant robotui – išsiskleidžia pats
+function eigaSuskleista(taip, saugoti = true) {
+  document.querySelector(".work").classList.toggle("suskleista", taip);
+  if (!taip) $("eiga-nauja").hidden = true;
+  if (saugoti) saug.set("eiga-suskleista", taip);
+}
+$("eiga-suskleisti").onclick = () => eigaSuskleista(true);
+$("eiga-isskleisti").onclick = () => eigaSuskleista(false);
+eigaSuskleista(saug.get("eiga-suskleista", false), false);
 $("valyti-zurnala").onclick = () => { $("zurnalas").innerHTML = ""; };
 
 // mašinos langelis
