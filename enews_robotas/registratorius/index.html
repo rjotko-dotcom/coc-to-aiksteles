@@ -36,18 +36,19 @@
     <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
     <symbol id="i-paste" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
   </defs>
 </svg>
 
 <div class="app">
   <aside class="sidebar">
-    <div class="brand">
-      <div class="logo"><svg viewBox="0 0 24 24"><path d="M5 17h14M3 17v-5l2.2-5.2A2 2 0 0 1 7 5.5h10a2 2 0 0 1 1.8 1.3L21 12v5M3 12h18"/></svg></div>
-      <div><b>Registratorius</b><small>FAKTO auto</small></div>
-    </div>
+    <a class="profile" href="#nustatymai" data-page="nustatymai" title="Profilis ir nustatymai">
+      <span class="avatar" id="avatar"><svg viewBox="0 0 24 24"><path d="M5 17h14M3 17v-5l2.2-5.2A2 2 0 0 1 7 5.5h10a2 2 0 0 1 1.8 1.3L21 12v5M3 12h18"/></svg></span>
+      <span class="who"><b id="pr-vardas">Registratorius</b><span class="wordmark" id="pr-imone">Fakto Auto</span></span>
+      <svg class="gear"><use href="#i-gear"/></svg>
+    </a>
     <nav>
-      <a href="#siandien" data-page="siandien"><span class="ico"><svg><use href="#i-home"/></svg></span>Šiandien</a>
       <p class="nav-group">Garantija</p>
       <a href="#masinos" data-page="masinos"><span class="ico"><svg><use href="#i-car"/></svg></span>Mašinos<span class="badge" id="nav-masinos" hidden></span></a>
       <a href="#pdi" data-page="pdi"><span class="ico"><svg><use href="#i-check"/></svg></span>PDI lapai</a>
@@ -57,46 +58,9 @@
     <div class="robot-mini" id="robot-mini" hidden>
       <span class="pulse"></span><div><b id="robot-mini-t">Robotas dirba</b><small id="robot-mini-s"></small></div>
     </div>
-    <a href="#nustatymai" data-page="nustatymai" class="nav-settings"><span class="ico"><svg><use href="#i-gear"/></svg></span>Nustatymai</a>
   </aside>
 
   <main>
-    <!-- ŠIANDIEN -->
-    <section class="page" id="p-siandien">
-      <header class="head">
-        <div><p class="kicker" id="data"></p><h1 id="pasisveikinimas">Laba diena</h1></div>
-      </header>
-      <div class="kpis" id="kpis"></div>
-      <div class="grid g-today">
-        <div class="card robot-card" id="robot-card">
-          <div class="card-h"><h3>eNEWS robotas</h3><span class="pill" id="rc-pill">Laukia</span></div>
-          <p class="big-line" id="rc-line">Paruošta darbui</p>
-          <p class="muted" id="rc-sub">Mašinų sąrašas – iš Excel</p>
-          <div class="row-btns">
-            <a class="btn primary" href="#masinos"><svg><use href="#i-car"/></svg>Atidaryti mašinas</a>
-            <a class="btn" href="#pdi"><svg><use href="#i-check"/></svg>PDI lapai</a>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Greiti veiksmai</h3></div>
-          <div class="tiles">
-            <button class="tile" data-veiksmas="atidaryti-excel"><svg><use href="#i-sheet"/></svg><b>Atidaryti Excel</b><small>roboto mašinų sąrašas</small></button>
-            <a class="tile" href="#sandelis"><svg><use href="#i-box"/></svg><b>CoC sandėlis</b><small>paieška ir pažymos</small></a>
-            <button class="tile" data-aplankas="pdi"><svg><use href="#i-folder"/></svg><b>PDI lapai</b><small>atsisiųsti failai</small></button>
-            <button class="tile" data-aplankas="spausdinti"><svg><use href="#i-printer"/></svg><b>Sertifikatai</b><small>atsiųsti PDF</small></button>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Paskutinė veikla</h3><a class="link" href="#masinos">Visa eiga</a></div>
-          <ul class="feed" id="feed"><li class="muted">Šiandien dar nieko</li></ul>
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Partijos</h3><button class="link" data-aplankas="partijos">Aplankas</button></div>
-          <ul class="files" id="partijos"><li class="muted">Dar nėra</li></ul>
-        </div>
-      </div>
-    </section>
-
     <!-- MAŠINOS -->
     <section class="page" id="p-masinos">
       <header class="head">
@@ -214,15 +178,34 @@
       <header class="head"><div><p class="kicker">Programa</p><h1>Nustatymai</h1></div></header>
       <div class="settings">
         <nav class="subnav" id="subnav">
-          <a data-s="bendra" class="on"><svg><use href="#i-sheet"/></svg>Excel</a>
+          <a data-s="profilis" class="on"><svg><use href="#i-user"/></svg>Profilis</a>
+          <a data-s="bendra"><svg><use href="#i-sheet"/></svg>Excel</a>
           <a data-s="enews"><svg><use href="#i-globe"/></svg>eNEWS</a>
           <a data-s="spausdinimas"><svg><use href="#i-printer"/></svg>Spausdinimas</a>
           <a data-s="uzrasai"><svg><use href="#i-text"/></svg>eNEWS užrašai</a>
           <a data-s="duomenys"><svg><use href="#i-db"/></svg>Duomenys</a>
           <a data-s="atnaujinimas"><svg><use href="#i-download"/></svg>Atnaujinimas</a>
+          <a data-s="pagalba"><svg><use href="#i-list"/></svg>Pagalba</a>
         </nav>
         <div class="s-body">
-          <div class="s-sec on" id="s-bendra">
+          <div class="s-sec on" id="s-profilis">
+            <h2>Profilis</h2><p class="muted">Rodoma meniu viršuje. Laikoma tik šiame kompiuteryje.</p>
+            <div class="profile-edit">
+              <label class="avatar big" id="pr-foto" title="Pakeisti nuotrauką">
+                <svg viewBox="0 0 24 24"><path d="M5 17h14M3 17v-5l2.2-5.2A2 2 0 0 1 7 5.5h10a2 2 0 0 1 1.8 1.3L21 12v5M3 12h18"/></svg>
+                <input type="file" id="pr-failas" accept="image/png,image/jpeg,image/webp" hidden>
+              </label>
+              <div class="row-btns">
+                <button class="btn sm" id="pr-ikelti"><svg><use href="#i-download"/></svg>Įkelti nuotrauką</button>
+                <button class="btn sm ghost" id="pr-salinti">Pašalinti</button>
+              </div>
+            </div>
+            <div class="set"><div><b>Vardas ir pavardė</b><small>Pvz. Vardenis Pavardenis</small></div><div class="ctl"><input id="pr-in-vardas" class="in w-l" maxlength="60"></div></div>
+            <div class="set"><div><b>Įmonė</b><small>Po vardu – logotipo stiliumi</small></div><div class="ctl"><input id="pr-in-imone" class="in w-l" maxlength="40"></div></div>
+            <div class="row-btns"><button class="btn primary sm" id="pr-saugoti">Išsaugoti profilį</button></div>
+          </div>
+
+          <div class="s-sec" id="s-bendra">
             <h2>Excel</h2><p class="muted">Iš kur robotas ima mašinų sąrašą.</p>
             <div class="set"><div><b>Excel failas</b><small id="v-excel">—</small></div>
               <div class="ctl"><button class="btn sm" data-veiksmas="pasirinkti-excel">Pasirinkti…</button></div></div>
@@ -286,6 +269,24 @@
               </div></div>
             <div class="set"><div><b>Dokumentai → Excel (senas langas)</b><small>QA lapai ir tech. pasai → Excel</small></div>
               <div class="ctl"><button class="btn sm ghost" data-senas="dokumentai">Atidaryti</button></div></div>
+          </div>
+
+          <div class="s-sec" id="s-pagalba">
+            <h2>Pagalba</h2><p class="muted">Kaip dirbti su robotu.</p>
+            <ol class="help">
+              <li><b>Excel.</b> Pildykite kaip įprasta, išsaugokite ir <b>uždarykite</b>. Mašinose spauskite ↻ – lentelė atsinaujins.
+                Raudonos „Nebus daroma“ – trūksta duomenų (paspaudus eilutę galima pataisyti), geltonos – verta pažiūrėti.</li>
+              <li><b>Patikrinti</b> – ar Excel uždarytas, ar yra naršyklė ir spausdintuvai.</li>
+              <li><b>Pradėti.</b> Atsidarys naršyklė – prisijunkite prie B2B, atsidarykite ENEWS ir spauskite <b>„Tęsti“</b> raudonoje juostoje.
+                Toliau robotas dirba pats; dešinėje matosi kiekvienas veiksmas.</li>
+              <li><b>Stabdyti</b> – nebaigta mašina lieka nenuspalvinta ir kitą kartą tęsiama nuo ten, kur sustojo.</li>
+              <li><b>Pirmą kartą</b> – įjunkite „Žingsniais“ ir „Tik pažymėtos“, pažymėkite vieną mašiną.</li>
+              <li><b>Bandymas</b> – netikras eNEWS šiame kompiuteryje ir Excel kopija: galima išbandyti be B2B.
+                <b>Peržiūra</b> – tikras eNEWS, bet niekas neišsaugoma ir nespausdinama.</li>
+              <li><b>Spalvos Excel'yje:</b> žalia – atlikta, oranžinė – akumuliatorius ne „Good battery“, raudona – kita klaida
+                (priežastis stulpelyje „Būsena“). Pakeitus akumuliatorių – įrašykite naują kodą ir eilutei „Daryti iš naujo“.</li>
+              <li><b>Jei robotas neranda mygtuko</b> – patikrinkite „eNEWS užrašus“; nepadeda – „Diagnostika“ Mašinų puslapyje.</li>
+            </ol>
           </div>
 
           <div class="s-sec" id="s-atnaujinimas">

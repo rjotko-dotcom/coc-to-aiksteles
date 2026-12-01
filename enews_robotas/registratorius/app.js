@@ -1,6 +1,6 @@
 // Registratorius: meniu, „Šiandien“, eNEWS robotas (Mašinos, PDI lapai), CoC sandėlis, nustatymai.
 const $ = (id) => document.getElementById(id);
-const PUSLAPIAI = ["siandien", "masinos", "pdi", "sandelis", "nustatymai"];
+const PUSLAPIAI = ["masinos", "pdi", "sandelis", "nustatymai"];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const saug = {
   get(k, d) { try { const v = localStorage.getItem(`reg.${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -45,9 +45,10 @@ const pranesti = (antraste, tekstas) => klausti(antraste, tekstas, { taip: "Gera
 
 // ---------- navigacija ----------
 function rodyti(p) {
-  if (!PUSLAPIAI.includes(p)) p = "siandien";
+  if (!PUSLAPIAI.includes(p)) p = "masinos";
   document.querySelectorAll(".page").forEach((x) => x.classList.toggle("active", x.id === `p-${p}`));
   document.querySelectorAll(".sidebar a[data-page]").forEach((a) => a.classList.toggle("active", a.dataset.page === p));
+  if (p === "nustatymai") profilisIPapildyma();
   const remas = document.querySelector(`#p-${p} .frame-wrap`);
   if (remas && !remas.firstChild) {
     const f = document.createElement("iframe");
@@ -55,7 +56,6 @@ function rodyti(p) {
     f.allow = "clipboard-read; clipboard-write; cross-origin-isolated";
     remas.appendChild(f);
   }
-  if (p === "siandien") siandien();
   if (p === "masinos") masinos();
   if (p === "pdi") pdiInfo();
   if (p === "nustatymai" && !nust.reiksmes) nustatymai();
@@ -90,10 +90,6 @@ function rodytiBusena() {
   mini.hidden = !B.dirba;
   $("robot-mini-t").textContent = q ? "Robotas laukia jūsų" : B.darbas === "pdi" ? "Siunčiami PDI lapai" : "Robotas dirba";
   $("robot-mini-s").textContent = q || (B.zurnalas.at(-1)?.tekstas ?? "");
-  const pill = $("rc-pill");
-  pill.className = `pill ${B.dirba ? (q ? "warn" : "run") : ""}`;
-  pill.textContent = B.dirba ? (q ? "Laukia jūsų" : "Dirba") : "Laisvas";
-  if (B.dirba) { $("rc-line").textContent = q || "Robotas dirba eNEWS"; $("rc-sub").textContent = B.zurnalas.at(-1)?.tekstas ?? ""; }
 }
 
 async function ivykiai() {
@@ -109,6 +105,7 @@ async function ivykiai() {
       else if (iv.tipas === "klausimas" && iv.tekstas && document.hidden === false) { /* matosi juostoje */ }
     }
     const buvo = B.dirba;
+    if (r.klausimas && r.klausimas !== B.klausimas) demesio(r.klausimas);
     Object.assign(B, { dirba: r.dirba, darbas: r.darbas, klausimas: r.klausimas });
     rodytiBusena();
     if (lentele || (buvo && !r.dirba)) masinos(true);
@@ -116,32 +113,69 @@ async function ivykiai() {
   setTimeout(ivykiai, B.dirba ? 700 : 1500);
 }
 
-// ---------- Šiandien ----------
-function kpi(n, t, cls, ico) {
-  return `<div class="kpi ${cls}"><div class="k-ico"><svg><use href="#${ico}"/></svg></div><b>${esc(n)}</b><small>${esc(t)}</small></div>`;
-}
-async function siandien() {
-  const h = new Date().getHours();
-  $("pasisveikinimas").textContent = h < 11 ? "Labas rytas" : h < 18 ? "Laba diena" : "Labas vakaras";
-  $("data").textContent = new Date().toLocaleDateString("lt-LT", { weekday: "long", month: "long", day: "numeric" });
-  let d;
-  try { d = await api("siandien"); } catch (e) { $("kpis").innerHTML = kpi("—", e.message, "bad", "i-alert"); return; }
-  const m = d.masinos || { laukia: "—", su_klaida: "—", atlikta: "—", kita: "—" };
-  $("kpis").innerHTML = kpi(m.laukia, "laukia roboto", "warn", "i-clock") + kpi(m.su_klaida, "su klaida", "bad", "i-alert")
-    + kpi(m.atlikta, "garantija aktyvuota", "ok", "i-done") + kpi(d.pdi_siandien ?? 0, "PDI lapų šiandien", "info", "i-check");
-  if (!B.dirba) {
-    $("rc-line").textContent = d.masinos ? (m.laukia ? `${m.laukia} mašin. laukia` : "Viskas padaryta") : "Excel nerastas";
-    $("rc-sub").textContent = d.excel;
+// ---------- dėmesio signalas (robotas laukia) ----------
+function demesio(tekstas) {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.18].forEach((t) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.frequency.value = 880; g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.15);
+      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.16);
+    });
+  } catch { /* garsas nebūtinas */ }
+  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+    try { new Notification("Robotas laukia jūsų", { body: tekstas, icon: "./ikona.ico" }); } catch { /* nebūtina */ }
   }
-  const badge = $("nav-masinos");
-  badge.hidden = !(d.masinos && m.laukia); badge.textContent = m.laukia;
-  const p = d.partijos || [];
-  $("partijos").innerHTML = p.length ? p.map((x) => `<li><span>${esc(x.pavadinimas)}</span><small>${esc(x.data)}</small></li>`).join("")
-    : `<li class="muted">Dar nėra</li>`;
-  const svarbu = B.zurnalas.filter((x) => !x.tekstas.trim().startsWith("→")).slice(-7).reverse();
-  $("feed").innerHTML = svarbu.length ? svarbu.map((x) => `<li><time>${esc(x.laikas)}</time><span>${esc(x.tekstas)}</span></li>`).join("")
-    : `<li class="muted">Šiandien dar nieko</li>`;
+  let k = 0; clearInterval(demesio.l);
+  demesio.l = setInterval(() => { document.title = k++ % 2 ? "Registratorius" : "● Robotas laukia"; if (k > 12 || !B.klausimas) { clearInterval(demesio.l); document.title = "Registratorius"; } }, 800);
 }
+if ("Notification" in window && Notification.permission === "default") {
+  document.addEventListener("click", () => Notification.requestPermission().catch(() => {}), { once: true });
+}
+
+// ---------- profilis ----------
+let profilioDuom = {};
+async function profilisRodyti() {
+  try { profilioDuom = await api("profilis"); } catch { return; }
+  $("pr-vardas").textContent = profilioDuom.vardas || "Registratorius";
+  $("pr-imone").textContent = profilioDuom.imone || "Fakto Auto";
+  const foto = profilioDuom.nuotrauka ? `url("/api/profilis/nuotrauka?${Date.now()}")` : "";
+  for (const id of ["avatar", "pr-foto"]) {
+    $(id).style.backgroundImage = foto; $(id).classList.toggle("foto", !!foto);
+  }
+}
+function profilisIPapildyma() {
+  $("pr-in-vardas").value = profilioDuom.vardas || ""; $("pr-in-imone").value = profilioDuom.imone || "";
+}
+function sumazinti(failas, dydis = 320) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, dydis / Math.min(img.width, img.height));
+      const c = document.createElement("canvas");
+      const s = Math.round(Math.min(img.width, img.height) * k);
+      c.width = s; c.height = s;
+      const sx = (img.width - Math.min(img.width, img.height)) / 2, sy = (img.height - Math.min(img.width, img.height)) / 2;
+      c.getContext("2d").drawImage(img, sx, sy, Math.min(img.width, img.height), Math.min(img.width, img.height), 0, 0, s, s);
+      resolve(c.toDataURL("image/jpeg", 0.9));
+    };
+    img.onerror = () => reject(new Error("Netinkamas paveikslėlis"));
+    img.src = URL.createObjectURL(failas);
+  });
+}
+$("pr-ikelti").onclick = () => $("pr-failas").click();
+$("pr-failas").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  try { await api("profilis", { nuotrauka: await sumazinti(f) }); await profilisRodyti(); toast("Nuotrauka įkelta"); }
+  catch (e) { toast(e.message, true); }
+  ev.target.value = "";
+});
+$("pr-salinti").onclick = async () => { await api("profilis", { nuotrauka: "" }); profilisRodyti(); };
+$("pr-saugoti").onclick = async () => {
+  try { await api("profilis", { vardas: $("pr-in-vardas").value, imone: $("pr-in-imone").value }); await profilisRodyti(); toast("Profilis išsaugotas"); }
+  catch (e) { toast(e.message, true); }
+};
 
 // ---------- Mašinos ----------
 const M = { eilutes: [], filtras: "visos", pazymetos: new Set() };
@@ -461,5 +495,5 @@ $("atnaujinti").onclick = async () => {
 api("info").then((i) => { $("v-versija").textContent = `Registratorius ${i.versija}`; $("v-aplankas").textContent = i.aplankas; }).catch(() => {});
 setInterval(() => api("ping").catch(() => {}), 15000);
 ivykiai();
-setInterval(() => { if (location.hash === "#siandien" || !location.hash) siandien(); }, 60000);
-rodyti(location.hash.slice(1) || saug.get("puslapis", "siandien"));
+profilisRodyti();
+rodyti(location.hash.slice(1) || saug.get("puslapis", "masinos"));

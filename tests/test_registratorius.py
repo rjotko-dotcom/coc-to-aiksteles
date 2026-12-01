@@ -97,3 +97,18 @@ def test_nustatymu_api(srv, monkeypatch, tmp_path):
     (tmp_path / "n.json").unlink()
     nustatymai.perkrauti()                              # atgal į numatytuosius
     assert nustatymai.RIDA == "5"
+
+
+def test_profilis(srv, tmp_path, monkeypatch):
+    import base64
+    import io
+    from PIL import Image
+    monkeypatch.setattr(registratorius, "PROFILIO_APLANKAS", tmp_path / "profilis")
+    assert _post(srv, "/api/profilis", {"vardas": "Vardenis Pavardenis"})["vardas"] == "Vardenis Pavardenis"
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20), "red").save(buf, "JPEG")
+    d = _post(srv, "/api/profilis", {"nuotrauka": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()})
+    assert d["nuotrauka"] is True
+    with _get(srv, "/api/profilis/nuotrauka") as a:
+        assert a.headers["Content-Type"] == "image/jpeg" and a.read() == buf.getvalue()
+    assert _post(srv, "/api/profilis", {"nuotrauka": ""})["nuotrauka"] is False

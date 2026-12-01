@@ -40,12 +40,27 @@ button { font: inherit; color: inherit; }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
-.app { display: grid; grid-template-columns: 236px 1fr; height: 100vh; padding: 12px; gap: 12px; }
+.app { display: grid; grid-template-columns: 262px 1fr; height: 100vh; padding: 12px; gap: 12px; }
 
 /* --- šoninis meniu --- */
 .sidebar { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; border-radius: 22px;
   background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); border: 1px solid var(--stroke); }
-.brand { display: flex; align-items: center; gap: 11px; padding: 4px 8px 18px; }
+.profile { display: flex !important; align-items: center; gap: 12px; padding: 8px !important; margin-bottom: 14px; border-radius: 16px !important;
+  background: rgba(255,255,255,.035); border: 1px solid var(--stroke); }
+.profile .who { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.profile b { font: 600 14.5px/1.2 var(--display); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+.wordmark { display: inline-block; font: 900 10.5px/1 "Arial Black", "Helvetica Neue", Arial, sans-serif; color: #fff; letter-spacing: .01em;
+  transform: scaleX(1.32); transform-origin: left; white-space: nowrap; opacity: .92; }
+.profile .gear { width: 15px; height: 15px; margin-right: 2px; color: var(--dim); transition: .2s; }
+.profile:hover .gear, .profile.active .gear { color: #fff; transform: rotate(45deg); }
+.profile.active { background: rgba(255,255,255,.08) !important; border-color: var(--stroke2); }
+.avatar { width: 44px; height: 44px; flex: none; border-radius: 13px; display: grid; place-items: center; color: #fff; overflow: hidden; cursor: pointer;
+  background: linear-gradient(135deg, var(--accent2), var(--accent) 60%, #9f1239) center / cover no-repeat; box-shadow: 0 6px 18px rgba(229,25,63,.3); }
+.avatar svg { width: 22px; height: 22px; }
+.avatar.foto svg { display: none; }
+.avatar.foto { box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+.avatar.big { width: 96px; height: 96px; border-radius: 26px; } .avatar.big svg { width: 40px; height: 40px; }
+.profile-edit { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; }
 .brand b { display: block; font: 600 15px/1.2 var(--display); letter-spacing: -.01em; }
 .brand small { color: var(--muted); font-size: 12px; }
 .logo { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: #fff;
@@ -256,3 +271,4 @@ select.in { padding-right: 8px; } select.in option { background: #16161c; }
 
 @media (max-width: 1200px) { .work { grid-template-columns: 1fr; height: auto; } .table-card { max-height: 60vh; } .log-card { height: 260px; } .g-today, .g-pdi { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 860px) { .app { grid-template-columns: 70px 1fr; } .sidebar a { font-size: 0; justify-content: center; padding: 6px; } .brand div, .nav-group, .badge, .robot-mini div { display: none; } .settings { grid-template-columns: 1fr; } .cols, .texts { grid-template-columns: 1fr 1fr; } }
+.help { margin: 0; padding-left: 20px; color: var(--ink2); } .help li { margin-bottom: 12px; line-height: 1.6; } .help b { color: #fff; }

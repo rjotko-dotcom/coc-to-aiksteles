@@ -60,11 +60,28 @@ def atnaujinti_coc() -> bool:
     return True
 
 
+def failu_sarasas() -> list[str]:
+    """Failų sąrašas imamas iš NAUJOS atnaujinimas.py versijos – kad nauji failai atsirastų
+    iš pirmo karto (nebereikia spausti „Atnaujinti“ du kartus)."""
+    import ast
+    try:
+        with urllib.request.urlopen(ADRESAS + "atnaujinimas.py", timeout=30) as ats:
+            medis = ast.parse(ats.read())
+        for mazgas in medis.body:
+            if isinstance(mazgas, ast.Assign) and any(getattr(t, "id", "") == "FAILAI" for t in mazgas.targets):
+                naujas = [x for x in ast.literal_eval(mazgas.value) if isinstance(x, str) and ".." not in x
+                          and not x.startswith(("/", "\\"))]
+                return list(dict.fromkeys(naujas + FAILAI))
+    except Exception:  # noqa: BLE001 – tada naudojamas senas sąrašas
+        pass
+    return FAILAI
+
+
 def atnaujinti() -> list[str]:
     """Grąžina pakeistų failų sąrašą. Pirma parsisiunčia viską, tik tada keičia –
     jei nutrūktų internetas, seni failai lieka sveiki."""
     nauji: dict[str, bytes] = {}
-    for f in FAILAI:
+    for f in failu_sarasas():
         with urllib.request.urlopen(ADRESAS + f, timeout=30) as ats:
             turinys = ats.read()
         if not turinys:

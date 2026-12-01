@@ -30,7 +30,7 @@ from pathlib import Path
 
 ARCH = Path(__file__).resolve().parent
 UOSTAS = 8765
-VERSIJA = "1.1"
+VERSIJA = "1.2"
 SASAJA = ARCH / "registratorius"
 PROFILIS = ARCH / "registratorius_profilis"
 log = logging.getLogger("registratorius")
@@ -134,6 +134,53 @@ def atidaryti_aplanka(kas: str) -> str:
     if sys.platform == "win32":
         os.startfile(kelias)  # noqa: S606
     return str(kelias)
+
+
+# --- Profilis (vardas, nuotrauka) – tik šiame kompiuteryje ----------------------------------------
+
+PROFILIO_APLANKAS = ARCH / "profilis"
+NUOTRAUKOS_TIPAI = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+
+
+def profilis() -> dict:
+    f = PROFILIO_APLANKAS / "profilis.json"
+    d = {"vardas": "", "imone": "Fakto Auto"}
+    if f.is_file():
+        try:
+            d.update(json.loads(f.read_text(encoding="utf-8")))
+        except ValueError:
+            pass
+    d["nuotrauka"] = _nuotrauka() is not None
+    return d
+
+
+def _nuotrauka() -> Path | None:
+    return next((PROFILIO_APLANKAS / f"nuotrauka{x}" for x in NUOTRAUKOS_TIPAI.values()
+                 if (PROFILIO_APLANKAS / f"nuotrauka{x}").is_file()), None)
+
+
+def issaugoti_profili(d: dict) -> dict:
+    PROFILIO_APLANKAS.mkdir(exist_ok=True)
+    esamas = profilis()
+    for k in ("vardas", "imone"):
+        if k in d:
+            esamas[k] = str(d[k]).strip()[:60]
+    esamas.pop("nuotrauka", None)
+    (PROFILIO_APLANKAS / "profilis.json").write_text(json.dumps(esamas, ensure_ascii=False), encoding="utf-8")
+    if "nuotrauka" in d:
+        import base64
+        for senas in PROFILIO_APLANKAS.glob("nuotrauka.*"):
+            senas.unlink()
+        if d["nuotrauka"]:
+            antraste, _, b64 = str(d["nuotrauka"]).partition(",")
+            tipas = antraste.removeprefix("data:").split(";")[0]
+            if tipas not in NUOTRAUKOS_TIPAI:
+                raise ValueError("nuotrauka turi būti PNG, JPG arba WEBP")
+            turinys = base64.b64decode(b64)
+            if len(turinys) > 8_000_000:
+                raise ValueError("nuotrauka per didelė (iki 8 MB)")
+            (PROFILIO_APLANKAS / f"nuotrauka{NUOTRAUKOS_TIPAI[tipas]}").write_bytes(turinys)
+    return profilis()
 
 
 # --- Roboto API (valdiklis.py) ----------------------------------------------------------------
@@ -277,6 +324,19 @@ class Uzklausa(SimpleHTTPRequestHandler):
                 self._json({"ok": True})
             elif self.path == "/api/siandien":
                 self._json(siandien())
+            elif self.path == "/api/profilis":
+                self._json(profilis())
+            elif self.path.startswith("/api/profilis/nuotrauka"):
+                f = _nuotrauka()
+                if f is None:
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                kunas = f.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", mimetypes.guess_type(f.name)[0] or "image/png")
+                self.send_header("Content-Length", str(len(kunas)))
+                self.end_headers()
+                self.wfile.write(kunas)
             elif self.path.startswith("/api/v/"):
                 from urllib.parse import parse_qs, urlsplit
                 dalis = urlsplit(self.path)
@@ -300,8 +360,15 @@ class Uzklausa(SimpleHTTPRequestHandler):
             duomenys = {}
         self.server.paskutinis_ping = time.time()
         try:
-            if self.path.startswith("/api/v/"):
-                import valdiklis
+            if self.path == "/api/profilis":
+                self._json({"ok": True, **issaugoti_profili(duomenys)})
+            elif self.path.startswith("/api/v/"):
+                try:
+                    import valdiklis
+                except ImportError:
+                    self._json({"ok": False, "klaida": "Trūksta roboto failų – Nustatymai → Atnaujinimas → "
+                                                      "Atnaujinti, tada atidarykite iš naujo."}, HTTPStatus.BAD_REQUEST)
+                    return
                 try:
                     self._json({"ok": True, **_roboto_post(self.path[len("/api/v/"):], duomenys)})
                 except valdiklis.Klaida as e:
@@ -385,6 +452,12 @@ def nuoroda_darbalaukyje() -> None:
 
 
 def main() -> None:
+    # pythonw neturi konsolės: be tikro stdout/stderr Playwright paleidžiamas procesas paveldi
+    # netinkamą „handle“ ir robotas neatsidaro (WinError 6). Nukreipiame į failą.
+    if sys.stdout is None or sys.stderr is None:
+        isvestis = open(ARCH / "registratorius.isvestis.log", "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+        sys.stdout = sys.stdout or isvestis
+        sys.stderr = sys.stderr or isvestis
     logging.basicConfig(filename=str(ARCH / "registratorius.log"), level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
     if jau_veikia():
