@@ -31,7 +31,7 @@ from pathlib import Path
 
 ARCH = Path(__file__).resolve().parent
 UOSTAS = 8765
-VERSIJA = "1.3"
+VERSIJA = "1.4"
 SASAJA = ARCH / "registratorius"
 PROFILIS = ARCH / "registratorius_profilis"
 log = logging.getLogger("registratorius")
@@ -291,7 +291,7 @@ def _eil(d: dict) -> list[int]:
 
 
 def _roboto_get(veiksmas: str, q: dict) -> dict:
-    import valdiklis as v
+    v = valdiklis_modulis()
     v.paruosti()
     if veiksmas == "ivykiai":
         return v.ivykiai(int(q.get("nuo", ["0"])[0] or 0))
@@ -305,7 +305,7 @@ def _roboto_get(veiksmas: str, q: dict) -> dict:
 
 
 def _roboto_post(veiksmas: str, d: dict) -> dict:
-    import valdiklis as v
+    v = valdiklis_modulis()
     v.paruosti()
     veiksmai = {
         "patikra": lambda: v.patikra(_b(d, "bandymas")),
@@ -337,10 +337,26 @@ def _roboto_post(veiksmas: str, d: dict) -> dict:
     return rez if isinstance(rez, dict) else {}
 
 
+def valdiklis_modulis():
+    """Importuoja valdiklis.py. Jei failas atsirado jau veikiant (po atnaujinimo), Python gali jo
+    „nematyti“ dėl katalogų talpyklos – tada ją išvalome ir bandome dar kartą."""
+    import importlib
+    try:
+        return importlib.import_module("valdiklis")
+    except ImportError:
+        importlib.invalidate_caches()
+        try:
+            return importlib.import_module("valdiklis")
+        except ImportError as e:
+            log.exception("valdiklis")
+            raise RuntimeError(f"Nepavyko įkelti roboto dalies ({e}). Nustatymai → Atnaujinimas → Atnaujinti.") from e
+
+
 def roboto_dirba() -> bool:
     try:
-        import valdiklis
-        return valdiklis.dirba()
+        import sys as _s
+        v = _s.modules.get("valdiklis")
+        return bool(v and v.dirba())
     except Exception:  # noqa: BLE001
         return False
 
@@ -448,9 +464,6 @@ class Uzklausa(SimpleHTTPRequestHandler):
                     self._json(_roboto_get(dalis.path[len("/api/v/"):], parse_qs(dalis.query)))
                 except KeyError:
                     self._json({"klaida": "nėra"}, HTTPStatus.NOT_FOUND)
-                except ImportError:
-                    self._json({"ok": False, "klaida": "Trūksta roboto failų – Nustatymai → Atnaujinimas."},
-                               HTTPStatus.BAD_REQUEST)
                 except Exception as e:  # noqa: BLE001 – valdiklis.Klaida ir kt.
                     tipas = type(e).__name__
                     if tipas != "Klaida":
@@ -504,10 +517,9 @@ class Uzklausa(SimpleHTTPRequestHandler):
                 self.server.isjungti.set()
             elif self.path.startswith("/api/v/"):
                 try:
-                    import valdiklis
-                except ImportError:
-                    self._json({"ok": False, "klaida": "Trūksta roboto failų – Nustatymai → Atnaujinimas → "
-                                                      "Atnaujinti, tada atidarykite iš naujo."}, HTTPStatus.BAD_REQUEST)
+                    valdiklis = valdiklis_modulis()
+                except RuntimeError as e:
+                    self._json({"ok": False, "klaida": str(e)}, HTTPStatus.BAD_REQUEST)
                     return
                 try:
                     self._json({"ok": True, **_roboto_post(self.path[len("/api/v/"):], duomenys)})

@@ -511,8 +511,9 @@ async function pdiInfo() {
     const jau = Object.keys(r.jau).length;
     $("pdi-kiek").textContent = r.vinai.length; $("pdi-kart").textContent = r.kartojasi; $("pdi-jau").textContent = jau;
     $("pdi-nauji").textContent = $("pdi-praleisti").checked ? r.vinai.length - jau : r.vinai.length;
-    $("pdi-failai").innerHTML = r.siandien.length ? r.siandien.map((f) => `<li><span class="mono">${esc(f.vardas)}</span><small>${esc(f.laikas)}</small></li>`).join("")
-      : `<li class="muted">Šiandien dar nieko</li>`;
+    $("pdi-failai").innerHTML = r.siandien.map((f) => `<li><span class="mono">${esc(f.vardas.replace(/^PDI_|\.pdf$/g, ""))}</span><small>${esc(f.laikas)}</small></li>`).join("");
+    $("pdi-failai").hidden = !r.siandien.length; $("pdi-tuscia").hidden = !!r.siandien.length;
+    $("pdi-siandien-kiek").textContent = r.siandien.length ? `${r.siandien.length} lap.` : "";
     $("pdi-aplankas").textContent = r.aplankas;
     $("nav-pdi").textContent = r.siandien.length || "";
   } catch { /* nieko */ }

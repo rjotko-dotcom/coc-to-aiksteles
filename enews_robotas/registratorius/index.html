@@ -71,8 +71,8 @@
         <div><p class="kicker">Garantija · eNEWS</p><h1>Mašinos</h1></div>
         <div class="excel-box">
           <button class="excel-chip" id="excel-chip" title="Excel failas">
-            <span class="xl">X</span>
-            <span class="xl-t"><b id="excel-vardas">—</b><small id="excel-kelias"></small></span>
+            <span class="xl"><svg><use href="#i-sheet"/></svg></span>
+            <span class="xl-t"><b id="excel-vardas">Excel</b><small id="excel-kelias"></small></span>
             <svg><use href="#i-chevron"/></svg>
           </button>
           <button class="btn icon-only" title="Perskaityti iš naujo" data-veiksmas="perskaityti"><svg><use href="#i-refresh"/></svg></button>
@@ -174,8 +174,9 @@
         </div>
         <div class="card">
           <div class="card-h"><h3>Šiandien atsisiųsta</h3><button class="link" data-aplankas="pdi">Atidaryti aplanką</button></div>
-          <ul class="files tall" id="pdi-failai"><li class="muted">Dar nėra</li></ul>
-          <p class="muted small" id="pdi-aplankas"></p>
+          <ul class="files" id="pdi-failai" hidden></ul>
+          <div class="pdi-empty" id="pdi-tuscia"><div><svg><use href="#i-download"/></svg><p>Šiandien dar nieko neatsisiųsta</p></div></div>
+          <div class="pdi-foot"><span id="pdi-aplankas"></span><span id="pdi-siandien-kiek"></span></div>
         </div>
       </div>
     </section>
