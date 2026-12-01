@@ -340,6 +340,13 @@
     <div class="palette-r" id="paieska-r"><p class="muted hint">Įveskite bent 4 simbolius – rasite mašiną CoC sandėlyje, roboto Excel, partijose, PDI lapuose ir sertifikatuose.</p></div>
   </div>
 </div>
+<div class="modal" id="crop" hidden><div class="modal-in crop-in">
+  <h3>Nuotraukos apkirpimas</h3>
+  <p class="muted small">Tempkite nuotrauką pele, didinkite slankikliu arba pelės ratuku.</p>
+  <div class="crop-vp" id="crop-vp"><img id="crop-img" alt="" draggable="false"><div class="crop-mask"></div></div>
+  <div class="crop-zoom"><svg><use href="#i-search"/></svg><input type="range" id="crop-zoom" min="0" max="100" value="0"></div>
+  <div class="row-btns end"><button class="btn ghost" id="crop-atsaukti">Atšaukti</button><button class="btn primary" id="crop-saugoti">Išsaugoti</button></div>
+</div></div>
 <div class="modal" id="modal" hidden><div class="modal-in"><h3 id="md-t"></h3><div id="md-b"></div><div class="row-btns end" id="md-btns"></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./app.js"></script>

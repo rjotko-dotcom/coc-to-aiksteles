@@ -149,29 +149,71 @@ async function profilisRodyti() {
 function profilisIPapildyma() {
   $("pr-in-vardas").value = profilioDuom.vardas || "";
 }
-function sumazinti(failas, dydis = 320) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, dydis / Math.min(img.width, img.height));
-      const c = document.createElement("canvas");
-      const s = Math.round(Math.min(img.width, img.height) * k);
-      c.width = s; c.height = s;
-      const sx = (img.width - Math.min(img.width, img.height)) / 2, sy = (img.height - Math.min(img.width, img.height)) / 2;
-      c.getContext("2d").drawImage(img, sx, sy, Math.min(img.width, img.height), Math.min(img.width, img.height), 0, 0, s, s);
-      resolve(c.toDataURL("image/jpeg", 0.9));
-    };
-    img.onerror = () => reject(new Error("Netinkamas paveikslėlis"));
-    img.src = URL.createObjectURL(failas);
-  });
-}
 $("pr-ikelti").onclick = () => $("pr-failas").click();
-$("pr-failas").addEventListener("change", async (ev) => {
-  const f = ev.target.files[0]; if (!f) return;
-  try { await api("profilis", { nuotrauka: await sumazinti(f) }); await profilisRodyti(); toast("Nuotrauka įkelta"); }
-  catch (e) { toast(e.message, true); }
-  ev.target.value = "";
+$("pr-failas").addEventListener("change", (ev) => {
+  const f = ev.target.files[0]; ev.target.value = "";
+  if (f) apkirpti(f);
 });
+
+// nuotraukos apkirpimas: tempiama pele, mastelis – slankikliu arba pelės ratuku
+const K = { img: null, mast: 1, min: 1, x: 0, y: 0, V: 300 };
+function apkirpti(failas) {
+  const img = new Image();
+  img.onload = () => {
+    K.img = img;
+    K.V = $("crop-vp").clientWidth || 300;
+    K.min = Math.max(K.V / img.width, K.V / img.height);
+    K.mast = K.min;
+    K.x = (K.V - img.width * K.mast) / 2; K.y = (K.V - img.height * K.mast) / 2;
+    $("crop-img").src = img.src;
+    $("crop-zoom").value = 0;
+    kirpimoVaizdas();
+  };
+  img.onerror = () => toast("Netinkamas paveikslėlis", true);
+  img.src = URL.createObjectURL(failas);
+  $("crop").hidden = false;
+}
+function riboti() {
+  const w = K.img.width * K.mast, h = K.img.height * K.mast;
+  K.x = Math.min(0, Math.max(K.V - w, K.x)); K.y = Math.min(0, Math.max(K.V - h, K.y));
+}
+function kirpimoVaizdas() {
+  riboti();
+  const el = $("crop-img");
+  el.style.width = `${K.img.width * K.mast}px`; el.style.height = `${K.img.height * K.mast}px`;
+  el.style.transform = `translate(${K.x}px, ${K.y}px)`;
+}
+function mastelis(naujas, cx = K.V / 2, cy = K.V / 2) {
+  naujas = Math.min(K.min * 5, Math.max(K.min, naujas));
+  K.x = cx - (cx - K.x) * (naujas / K.mast); K.y = cy - (cy - K.y) * (naujas / K.mast);
+  K.mast = naujas;
+  $("crop-zoom").value = Math.round(Math.log(K.mast / K.min) / Math.log(5) * 100);
+  kirpimoVaizdas();
+}
+$("crop-zoom").addEventListener("input", (ev) => mastelis(K.min * 5 ** (ev.target.value / 100)));
+$("crop-vp").addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const r = $("crop-vp").getBoundingClientRect();
+  mastelis(K.mast * (ev.deltaY < 0 ? 1.1 : 1 / 1.1), ev.clientX - r.left, ev.clientY - r.top);
+}, { passive: false });
+$("crop-vp").addEventListener("pointerdown", (ev) => {
+  const vp = $("crop-vp"); vp.setPointerCapture(ev.pointerId);
+  const pr = { x: ev.clientX - K.x, y: ev.clientY - K.y };
+  vp.classList.add("drag");
+  const judeti = (e) => { K.x = e.clientX - pr.x; K.y = e.clientY - pr.y; kirpimoVaizdas(); };
+  const baigti = () => { vp.classList.remove("drag"); vp.removeEventListener("pointermove", judeti); vp.removeEventListener("pointerup", baigti); };
+  vp.addEventListener("pointermove", judeti); vp.addEventListener("pointerup", baigti);
+});
+$("crop-atsaukti").onclick = () => { $("crop").hidden = true; };
+$("crop-saugoti").onclick = async () => {
+  const c = document.createElement("canvas"); c.width = 400; c.height = 400;
+  const dydis = K.V / K.mast;
+  c.getContext("2d").drawImage(K.img, -K.x / K.mast, -K.y / K.mast, dydis, dydis, 0, 0, 400, 400);
+  try {
+    await api("profilis", { nuotrauka: c.toDataURL("image/jpeg", 0.9) });
+    $("crop").hidden = true; await profilisRodyti(); toast("Nuotrauka išsaugota");
+  } catch (e) { toast(e.message, true); }
+};
 $("pr-salinti").onclick = async () => { await api("profilis", { nuotrauka: "" }); profilisRodyti(); };
 $("pr-saugoti").onclick = async () => {
   try { await api("profilis", { vardas: $("pr-in-vardas").value }); await profilisRodyti(); toast("Profilis išsaugotas"); }
