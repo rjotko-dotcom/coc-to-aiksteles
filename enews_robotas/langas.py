@@ -1166,10 +1166,21 @@ class Langas(_Baze):
     def _pdi_vinai(self) -> list[str]:
         return robotas.vinai_is_teksto(self.pdi_vinai.get("1.0", "end"))
 
+    def _pdi_baze(self) -> Path:
+        return (netikras_enews.ARCH / "pdi_lapai") if self.bandymas.get() else robotas.pdi_aplankas().parent
+
     def pdi_skaiciuoti(self):
         vinai = self._pdi_vinai()
-        kur = (netikras_enews.ARCH / "pdi_lapai") if self.bandymas.get() else robotas.pdi_aplankas().parent
-        self.pdi_info.set(f"Rasta VIN: {len(vinai)}   →   {kur}\\{dt.date.today():%Y-%m-%d}"
+        kur = self._pdi_baze()
+        kartojasi = robotas.vin_kartojasi(self.pdi_vinai.get("1.0", "end"))
+        try:
+            jau = robotas.jau_atsiusti_pdi(vinai, kur)
+        except OSError:
+            jau = {}
+        self.pdi_info.set(f"Rasta VIN: {len(vinai)}"
+                          + (f"  (pasikartojančių praleista: {kartojasi})" if kartojasi else "")
+                          + (f"  (jau atsisiųsta anksčiau: {len(jau)})" if jau else "")
+                          + f"   →   {kur}\\{dt.date.today():%Y-%m-%d}"
                           + ("   (BANDYMAS – netikras eNEWS)" if self.bandymas.get() else ""))
 
     def pdi_is_excel(self):
@@ -1207,6 +1218,23 @@ class Langas(_Baze):
         if self.perziura.get():
             messagebox.showinfo(PAVADINIMAS, "PDI lapams peržiūros režimo nėra – nuimkite „PERŽIŪRA“.")
             return
+        jau = robotas.jau_atsiusti_pdi(vinai, self._pdi_baze())
+        praleisti = True
+        if jau:
+            sarasas = "\n".join(f"  {v}  ({p.parent.name})" for v, p in list(jau.items())[:15])
+            if len(jau) > 15:
+                sarasas += f"\n  … ir dar {len(jau) - 15}"
+            ats = messagebox.askyesnocancel(
+                PAVADINIMAS, f"{len(jau)} iš šių VIN PDI lapai jau atsisiųsti anksčiau:\n{sarasas}\n\n"
+                             "Taip – juos PRALEISTI (daryti tik naujus)\nNe – daryti visus iš naujo\nAtšaukti – nieko nedaryti")
+            if ats is None:
+                return
+            praleisti = ats
+            if ats:
+                vinai = [v for v in vinai if v not in jau]
+                if not vinai:
+                    messagebox.showinfo(PAVADINIMAS, "Visi šie PDI lapai jau atsisiųsti – nėra ką daryti.")
+                    return
         if not self.bandymas.get() and not messagebox.askyesno(
                 PAVADINIMAS, f"Atsisiųsti {len(vinai)} PDI lap. iš TIKRO eNEWS?\n\n"
                              "Robotas kiekvienam pažymės VEIKIMAS ir paspaus „Išsaugoti ir spausdinti“."):
@@ -1218,7 +1246,7 @@ class Langas(_Baze):
         self.knyga.select(0)  # „Mašinos“ – ten „Tęsti“, „Stabdyti“ ir žurnalas
         self.log(f"▶ PDI lapai: {len(vinai)} VIN.")
         self.gija = threading.Thread(target=self._vykdyti,
-                                     args=(robotas.vykdyti_pdi_lapus, vinai, self.bandymas.get()), daemon=True)
+                                     args=(robotas.vykdyti_pdi_lapus, vinai, self.bandymas.get(), praleisti), daemon=True)
         self.gija.start()
 
     def _tekstu_skirtukas(self, knyga):

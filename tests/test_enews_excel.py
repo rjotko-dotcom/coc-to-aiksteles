@@ -194,3 +194,15 @@ def test_spausdinimo_nuostatu_grazinimas(tmp_path, monkeypatch):
     assert spausdinimas.grazinti_ankstesnes("lipnus")
     assert (tmp_path / "lipnus.devmode").read_bytes() == b"SENOS"
     assert (tmp_path / "lipnus.ankstesnis.devmode").read_bytes() == b"NAUJOS"   # galima grąžinti atgal
+
+
+def test_pdi_lapu_vin_pasikartojimai(tmp_path):
+    pytest.importorskip("playwright")
+    import robotas
+    tekstas = "TESTA000000000001\nTESTA000000000002, TESTA000000000001 TESTA000000000001"
+    assert robotas.vinai_is_teksto(tekstas) == ["TESTA000000000001", "TESTA000000000002"]
+    assert robotas.vin_kartojasi(tekstas) == 2
+    (tmp_path / "2026-11-30").mkdir()
+    (tmp_path / "2026-11-30" / "PDI_TESTA000000000002.pdf").write_bytes(b"%PDF")
+    jau = robotas.jau_atsiusti_pdi(["TESTA000000000001", "TESTA000000000002"], tmp_path)
+    assert list(jau) == ["TESTA000000000002"]

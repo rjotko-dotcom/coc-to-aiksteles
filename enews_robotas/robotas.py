@@ -987,6 +987,25 @@ def vinai_is_teksto(tekstas: str) -> list[str]:
     return list(dict.fromkeys(v for v in rasti_ if any(c.isdigit() for c in v) and any(c.isalpha() for c in v)))
 
 
+def vin_kartojasi(tekstas: str) -> int:
+    """Kiek VIN įklijuota pakartotinai (jie praleidžiami – kiekvienas VIN daromas vieną kartą)."""
+    visi = [v for v in VIN_PAIESKA.findall(tekstas.upper()) if any(c.isdigit() for c in v) and any(c.isalpha() for c in v)]
+    return len(visi) - len(set(visi))
+
+
+def jau_atsiusti_pdi(vinai: list[str], baze: Path | None = None) -> dict[str, Path]:
+    """VIN, kurių PDI lapas jau yra PDI lapų aplanke (bet kurios dienos poaplankyje)."""
+    baze = baze or pdi_aplankas().parent
+    rasti_: dict[str, Path] = {}
+    if baze.is_dir():
+        norimi = set(vinai)
+        for f in baze.glob("*/PDI_*.pdf"):
+            vin = f.stem[4:].upper()
+            if vin in norimi:
+                rasti_.setdefault(vin, f)
+    return rasti_
+
+
 def vinai_is_excel(kelias: str | Path) -> list[str]:
     """Visi VIN iš bet kurio Excel failo – bet kuriame lape ir stulpelyje."""
     from openpyxl import load_workbook
@@ -1032,7 +1051,7 @@ def pdi_lapas(page: Page, pradzia: str, vin: str, aplankas: Path) -> Path:
     return kelias
 
 
-def vykdyti_pdi_lapus(vinai: list[str], bandymas: bool = False) -> Path:
+def vykdyti_pdi_lapus(vinai: list[str], bandymas: bool = False, praleisti_esamus: bool = True) -> Path:
     """Atsisiunčia PDI lapus visiems VIN. Grąžina aplanką, kuriame jie išsaugoti."""
     global BANDYMAS, PERZIURA, EIGA
     BANDYMAS, PERZIURA, EIGA = bandymas, False, None
@@ -1053,6 +1072,10 @@ def vykdyti_pdi_lapus(vinai: list[str], bandymas: bool = False) -> Path:
                     log.info("Sustabdyta.")
                     break
                 log.info("=== PDI %d/%d: %s ===", nr, len(vinai), vin)
+                if praleisti_esamus and (aplankas / f"PDI_{vin}.pdf").is_file():  # apsauga: tas pats VIN šiandien jau padarytas
+                    log.info("  ↷ jau yra %s – praleidžiama", f"PDI_{vin}.pdf")
+                    gerai.append(vin)
+                    continue
                 for bandymas_nr in (1, 2):
                     try:
                         kelias = pdi_lapas(page, pradzia, vin, aplankas)
