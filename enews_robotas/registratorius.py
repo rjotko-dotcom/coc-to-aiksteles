@@ -30,7 +30,7 @@ from pathlib import Path
 
 ARCH = Path(__file__).resolve().parent
 UOSTAS = 8765
-VERSIJA = "1.0"
+VERSIJA = "1.1"
 SASAJA = ARCH / "registratorius"
 PROFILIS = ARCH / "registratorius_profilis"
 log = logging.getLogger("registratorius")
@@ -113,6 +113,7 @@ def siandien() -> dict:
     except Exception as e:  # noqa: BLE001
         rez["pdi_klaida"] = str(e)[:200]
     rez["robotas_veikia"] = robotas_veikia()
+    rez["roboto_darbas"] = roboto_dirba()
     return rez
 
 
@@ -133,6 +134,69 @@ def atidaryti_aplanka(kas: str) -> str:
     if sys.platform == "win32":
         os.startfile(kelias)  # noqa: S606
     return str(kelias)
+
+
+# --- Roboto API (valdiklis.py) ----------------------------------------------------------------
+
+def _b(d: dict, k: str) -> bool:
+    return bool(d.get(k))
+
+
+def _eil(d: dict) -> list[int]:
+    return [int(x) for x in d.get("eilutes") or []]
+
+
+def _roboto_get(veiksmas: str, q: dict) -> dict:
+    import valdiklis as v
+    v.paruosti()
+    if veiksmas == "ivykiai":
+        return v.ivykiai(int(q.get("nuo", ["0"])[0] or 0))
+    if veiksmas == "masinos":
+        return v.masinos(q.get("bandymas", ["0"])[0] == "1")
+    if veiksmas == "nustatymai":
+        return v.nustatymai()
+    raise KeyError(veiksmas)
+
+
+def _roboto_post(veiksmas: str, d: dict) -> dict:
+    import valdiklis as v
+    v.paruosti()
+    veiksmai = {
+        "patikra": lambda: v.patikra(_b(d, "bandymas")),
+        "pradeti": lambda: v.pradeti(_eil(d) or None, _b(d, "zingsniais"), _b(d, "bandymas"), _b(d, "perziura")),
+        "testi": lambda: v.testi(),
+        "stabdyti": lambda: v.stabdyti(),
+        "tesk_nuo_sustojimo": lambda: {"kiek": v.nuimti_spalva(_eil(d), False, _b(d, "bandymas"))},
+        "is_naujo": lambda: {"kiek": v.nuimti_spalva(_eil(d), True, _b(d, "bandymas"))},
+        "raudonos": lambda: {"eilutes": v.raudonos(_b(d, "bandymas"))},
+        "taisyti": lambda: v.taisyti(int(d["eilute"]), dict(d.get("reiksmes") or {}), _b(d, "bandymas")),
+        "spausdinti": lambda: {"lapu": v.spausdinti_is_naujo(_eil(d), _b(d, "bandymas"))},
+        "bandymo_kopija": lambda: v.nauja_bandymo_kopija(),
+        "diagnostika": lambda: v.diagnostika(),
+        "pdi_info": lambda: v.pdi_info(str(d.get("tekstas", "")), _b(d, "bandymas")),
+        "pdi_pradeti": lambda: v.pdi_pradeti(str(d.get("tekstas", "")), d.get("praleisti", True) is not False,
+                                             _b(d, "zingsniais"), _b(d, "bandymas")),
+        "pdi_is_excel": lambda: {"vinai": v.vinai_is_excel(k) if (k := v.pasirinkti_faila()) else []},
+        "nustatymai": lambda: v.issaugoti_nustatymus(dict(d.get("reiksmes") or {})),
+        "pasirinkti_excel": lambda: {"kelias": v.pasirinkti_faila() or ""},
+        "atidaryti_excel": lambda: v.atidaryti_excel(_b(d, "bandymas")),
+        "spausdinimas_nustatyti": lambda: {"ok": v.nustatyti_spausdinima(str(d.get("rusis")), _b(d, "is_naujo"))},
+        "spausdinimas_grazinti": lambda: v.grazinti_spausdinima(str(d.get("rusis"))),
+        "bandomasis": lambda: v.bandomasis_lapas(str(d.get("rusis"))),
+        "pamirsti_prisijungima": lambda: {"kiek": v.pamirsti_prisijungima()},
+    }
+    if veiksmas not in veiksmai:
+        raise KeyError(veiksmas)
+    rez = veiksmai[veiksmas]()
+    return rez if isinstance(rez, dict) else {}
+
+
+def roboto_dirba() -> bool:
+    try:
+        import valdiklis
+        return valdiklis.dirba()
+    except Exception:  # noqa: BLE001
+        return False
 
 
 # --- HTTP ---------------------------------------------------------------------------------
@@ -213,6 +277,13 @@ class Uzklausa(SimpleHTTPRequestHandler):
                 self._json({"ok": True})
             elif self.path == "/api/siandien":
                 self._json(siandien())
+            elif self.path.startswith("/api/v/"):
+                from urllib.parse import parse_qs, urlsplit
+                dalis = urlsplit(self.path)
+                try:
+                    self._json(_roboto_get(dalis.path[len("/api/v/"):], parse_qs(dalis.query)))
+                except KeyError:
+                    self._json({"klaida": "nėra"}, HTTPStatus.NOT_FOUND)
             else:
                 self._json({"klaida": "nėra"}, HTTPStatus.NOT_FOUND)
             return
@@ -229,7 +300,15 @@ class Uzklausa(SimpleHTTPRequestHandler):
             duomenys = {}
         self.server.paskutinis_ping = time.time()
         try:
-            if self.path == "/api/robotas":
+            if self.path.startswith("/api/v/"):
+                import valdiklis
+                try:
+                    self._json({"ok": True, **_roboto_post(self.path[len("/api/v/"):], duomenys)})
+                except valdiklis.Klaida as e:
+                    self._json({"ok": False, "klaida": str(e)}, HTTPStatus.BAD_REQUEST)
+                except KeyError:
+                    self._json({"klaida": "nėra"}, HTTPStatus.NOT_FOUND)
+            elif self.path == "/api/robotas":
                 naujas = paleisti_robota(str(duomenys.get("skirtukas", ""))[:20])
                 self._json({"ok": True, "naujas": naujas})
             elif self.path == "/api/aplankas":
@@ -320,7 +399,7 @@ def main() -> None:
     while True:
         time.sleep(5)
         tyla = time.time() - srv.paskutinis_ping
-        if robotas_veikia() or srv.atnaujinama:
+        if robotas_veikia() or srv.atnaujinama or roboto_dirba():
             continue
         if tyla > 90 and time.time() - pradzia > 120:
             break

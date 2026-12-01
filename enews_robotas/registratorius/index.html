@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
 <title>Registratorius</title>
 <link rel="icon" href="./ikona.ico">
 <link rel="stylesheet" href="./app.css">
@@ -11,133 +11,320 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
-    <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm18 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM3 17v-5l2-5h14l2 5v5M3 12h18"/></symbol>
-    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5Z"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14M3 17v-5l2.2-5.2A2 2 0 0 1 7 5.5h10a2 2 0 0 1 1.8 1.3L21 12v5M3 12h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></symbol>
-    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M15 2v5h5M8 13h8M8 17h5"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
-    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5-13-7.5Z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
   </defs>
 </svg>
 
 <div class="app">
-  <nav class="sidebar" aria-label="Meniu">
-    <div class="brand"><span class="logo">R</span><div><b>Registratorius</b><small id="versija">FAKTO auto</small></div></div>
-    <div class="nav-group">Darbas</div>
-    <a href="#siandien" data-page="siandien"><svg><use href="#i-home"/></svg>Šiandien</a>
-    <div class="nav-group">Garantija (eNEWS)</div>
-    <a href="#masinos" data-page="masinos"><svg><use href="#i-car"/></svg>Mašinos <kbd>robotas</kbd></a>
-    <a href="#dokumentai" data-page="dokumentai"><svg><use href="#i-scan"/></svg>Dokumentai → Excel</a>
-    <a href="#pdi" data-page="pdi"><svg><use href="#i-check"/></svg>PDI lapai</a>
-    <div class="nav-group">CoC</div>
-    <a href="#sandelis" data-page="sandelis"><svg><use href="#i-box"/></svg>CoC sandėlis</a>
-    <div class="nav-spacer"></div>
-    <a href="#nustatymai" data-page="nustatymai"><svg><use href="#i-gear"/></svg>Nustatymai</a>
-    <div class="status" id="status"><i></i><span>Jungiamasi…</span></div>
-  </nav>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M5 17h14M3 17v-5l2.2-5.2A2 2 0 0 1 7 5.5h10a2 2 0 0 1 1.8 1.3L21 12v5M3 12h18"/></svg></div>
+      <div><b>Registratorius</b><small>FAKTO auto</small></div>
+    </div>
+    <nav>
+      <a href="#siandien" data-page="siandien"><span class="ico"><svg><use href="#i-home"/></svg></span>Šiandien</a>
+      <p class="nav-group">Garantija</p>
+      <a href="#masinos" data-page="masinos"><span class="ico"><svg><use href="#i-car"/></svg></span>Mašinos<span class="badge" id="nav-masinos" hidden></span></a>
+      <a href="#pdi" data-page="pdi"><span class="ico"><svg><use href="#i-check"/></svg></span>PDI lapai</a>
+      <p class="nav-group">CoC</p>
+      <a href="#sandelis" data-page="sandelis"><span class="ico"><svg><use href="#i-box"/></svg></span>CoC sandėlis</a>
+    </nav>
+    <div class="robot-mini" id="robot-mini" hidden>
+      <span class="pulse"></span><div><b id="robot-mini-t">Robotas dirba</b><small id="robot-mini-s"></small></div>
+    </div>
+    <a href="#nustatymai" data-page="nustatymai" class="nav-settings"><span class="ico"><svg><use href="#i-gear"/></svg></span>Nustatymai</a>
+  </aside>
 
-  <main id="turinys">
-    <!-- Šiandien -->
+  <main>
+    <!-- ŠIANDIEN -->
     <section class="page" id="p-siandien">
-      <header class="page-head">
-        <div><p class="eyebrow" id="sios-dienos-data"></p><h1>Šiandien</h1></div>
-        <button class="btn" id="atnaujinti-suvestine">Atnaujinti</button>
+      <header class="head">
+        <div><p class="kicker" id="data"></p><h1 id="pasisveikinimas">Laba diena</h1></div>
       </header>
-      <div class="cards" id="korteles"></div>
-      <div class="grid2">
-        <div class="panel">
-          <h2>Greiti veiksmai</h2>
-          <div class="actions">
-            <button class="btn primary" data-robotas="masinos"><svg><use href="#i-car"/></svg>Atidaryti eNEWS robotą</button>
-            <button class="btn" data-robotas="dokumentai"><svg><use href="#i-scan"/></svg>Dokumentai → Excel</button>
-            <button class="btn" data-robotas="pdi"><svg><use href="#i-check"/></svg>PDI lapai</button>
-            <a class="btn" href="#sandelis"><svg><use href="#i-box"/></svg>CoC sandėlis (paieška, pažymos)</a>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid g-today">
+        <div class="card robot-card" id="robot-card">
+          <div class="card-h"><h3>eNEWS robotas</h3><span class="pill" id="rc-pill">Laukia</span></div>
+          <p class="big-line" id="rc-line">Paruošta darbui</p>
+          <p class="muted" id="rc-sub">Mašinų sąrašas – iš Excel</p>
+          <div class="row-btns">
+            <a class="btn primary" href="#masinos"><svg><use href="#i-car"/></svg>Atidaryti mašinas</a>
+            <a class="btn" href="#pdi"><svg><use href="#i-check"/></svg>PDI lapai</a>
           </div>
         </div>
-        <div class="panel">
-          <h2>Paskutinės partijos</h2>
-          <ul class="list" id="partijos"><li class="muted">Nėra</li></ul>
-          <div class="actions small">
-            <button class="btn ghost" data-aplankas="partijos"><svg><use href="#i-folder"/></svg>Partijų aplankas</button>
-            <button class="btn ghost" data-aplankas="pdi"><svg><use href="#i-folder"/></svg>PDI lapų aplankas</button>
-            <button class="btn ghost" data-aplankas="spausdinti"><svg><use href="#i-folder"/></svg>Atsiųsti failai</button>
+        <div class="card">
+          <div class="card-h"><h3>Greiti veiksmai</h3></div>
+          <div class="tiles">
+            <button class="tile" data-veiksmas="atidaryti-excel"><svg><use href="#i-sheet"/></svg><b>Atidaryti Excel</b><small>roboto mašinų sąrašas</small></button>
+            <a class="tile" href="#sandelis"><svg><use href="#i-box"/></svg><b>CoC sandėlis</b><small>paieška ir pažymos</small></a>
+            <button class="tile" data-aplankas="pdi"><svg><use href="#i-folder"/></svg><b>PDI lapai</b><small>atsisiųsti failai</small></button>
+            <button class="tile" data-aplankas="spausdinti"><svg><use href="#i-printer"/></svg><b>Sertifikatai</b><small>atsiųsti PDF</small></button>
           </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Paskutinė veikla</h3><a class="link" href="#masinos">Visa eiga</a></div>
+          <ul class="feed" id="feed"><li class="muted">Šiandien dar nieko</li></ul>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Partijos</h3><button class="link" data-aplankas="partijos">Aplankas</button></div>
+          <ul class="files" id="partijos"><li class="muted">Dar nėra</li></ul>
         </div>
       </div>
     </section>
 
-    <!-- Roboto skiltys (1 etapas – roboto langas atskiras) -->
+    <!-- MAŠINOS -->
     <section class="page" id="p-masinos">
-      <header class="page-head"><div><p class="eyebrow">Garantija</p><h1>Mašinos – eNEWS robotas</h1></div></header>
-      <div class="panel launch">
-        <p>Robotas aktyvuoja garantiją eNEWS: akumuliatorius → PDI → garantijos pradžia → sertifikatas ir TP planas → spausdinimas.
-           Mašinų sąrašas imamas iš Excel; padarytos nuspalvinamos.</p>
-        <p class="muted">Kol kas roboto langas atsidaro atskirai – kitame etape jis bus čia pat.</p>
-        <button class="btn primary big" data-robotas="masinos"><svg><use href="#i-open"/></svg>Atidaryti robotą</button>
+      <header class="head">
+        <div><p class="kicker">Garantija · eNEWS</p><h1>Mašinos</h1></div>
+        <div class="excel-chip">
+          <svg><use href="#i-sheet"/></svg>
+          <div><b id="excel-vardas">—</b><small id="excel-kelias"></small></div>
+          <button class="icon-btn" title="Pasirinkti kitą Excel" data-veiksmas="pasirinkti-excel"><svg><use href="#i-folder"/></svg></button>
+          <button class="icon-btn" title="Atidaryti Excel" data-veiksmas="atidaryti-excel"><svg><use href="#i-sheet"/></svg></button>
+          <button class="icon-btn" title="Perskaityti iš naujo" data-veiksmas="perskaityti"><svg><use href="#i-refresh"/></svg></button>
+        </div>
+      </header>
+
+      <div class="question" id="klausimas" hidden>
+        <div class="q-ico"><svg><use href="#i-bolt"/></svg></div>
+        <div class="q-t"><small>Robotas laukia jūsų</small><b id="klausimo-tekstas"></b></div>
+        <button class="btn primary big" data-veiksmas="testi">Tęsti<svg><use href="#i-next"/></svg></button>
       </div>
-    </section>
-    <section class="page" id="p-dokumentai">
-      <header class="page-head"><div><p class="eyebrow">Garantija</p><h1>Dokumentai → Excel</h1></div></header>
-      <div class="panel launch">
-        <p>QA lapai (PDI + akumuliatoriaus testas) ir technikos pasai → Excel robotui, su iškarpomis patikrai.
-           Teksto atpažinimas – šiame kompiuteryje, be interneto.</p>
-        <button class="btn primary big" data-robotas="dokumentai"><svg><use href="#i-open"/></svg>Atidaryti</button>
+
+      <div class="toolbar">
+        <div class="filters" id="filtrai">
+          <button data-f="visos" class="on">Visos <i id="f-visos">0</i></button>
+          <button data-f="paruosta">Paruoštos <i id="f-paruosta">0</i></button>
+          <button data-f="klaida">Klaidos <i id="f-klaida">0</i></button>
+          <button data-f="atlikta">Atliktos <i id="f-atlikta">0</i></button>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn" data-veiksmas="patikra"><svg><use href="#i-shield"/></svg>Patikrinti</button>
+        <button class="btn danger" id="b-stop" data-veiksmas="stabdyti" hidden><svg><use href="#i-stop"/></svg>Stabdyti</button>
+        <button class="btn primary" id="b-start" data-veiksmas="pradeti"><svg><use href="#i-play"/></svg>Pradėti</button>
       </div>
-    </section>
-    <section class="page" id="p-pdi">
-      <header class="page-head"><div><p class="eyebrow">Garantija</p><h1>PDI lapai</h1></div></header>
-      <div class="panel launch">
-        <p>Tik PDI lapų atsisiuntimas iš eNEWS pagal įklijuotus VIN. Pasikartojantys VIN daromi vieną kartą.</p>
-        <button class="btn primary big" data-robotas="pdi"><svg><use href="#i-open"/></svg>Atidaryti</button>
-        <button class="btn ghost" data-aplankas="pdi"><svg><use href="#i-folder"/></svg>PDI lapų aplankas</button>
+      <div class="modes">
+        <label class="sw"><input type="checkbox" id="m-zingsniais"><span></span>Žingsniais</label>
+        <label class="sw"><input type="checkbox" id="m-pazymetos"><span></span>Tik pažymėtos</label>
+        <label class="sw"><input type="checkbox" id="m-perziura"><span></span>Peržiūra <em>(nieko neišsaugo)</em></label>
+        <label class="sw"><input type="checkbox" id="m-bandymas"><span></span>Bandymas <em>(be B2B)</em></label>
+        <div class="spacer"></div>
+        <button class="link" data-veiksmas="raudonos">Pakartoti raudonas</button>
+        <button class="link" data-veiksmas="diagnostika">Diagnostika</button>
+        <button class="link" data-veiksmas="bandymo-kopija" id="b-kopija" hidden>Nauja bandymo kopija</button>
+      </div>
+
+      <div class="selection" id="selection" hidden>
+        <b id="sel-kiek">0 pažymėta</b>
+        <button class="btn sm" data-veiksmas="tesk"><svg><use href="#i-next"/></svg>Tęsti nuo sustojimo</button>
+        <button class="btn sm" data-veiksmas="is-naujo"><svg><use href="#i-undo"/></svg>Daryti iš naujo</button>
+        <button class="btn sm" data-veiksmas="spausdinti"><svg><use href="#i-printer"/></svg>Atspausdinti dar kartą</button>
+        <button class="link" data-veiksmas="atzymeti">Atžymėti</button>
+      </div>
+
+      <div class="work">
+        <div class="table-card">
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead><tr><th class="c-chk"><input type="checkbox" id="chk-visi"></th><th>Eil.</th><th>VIN</th><th>Testo kodas</th><th>PDI</th><th>Tech.</th><th>Numeris</th><th>Būsena</th></tr></thead>
+              <tbody id="lentele"></tbody>
+            </table>
+            <div class="empty" id="tuscia" hidden></div>
+          </div>
+        </div>
+        <aside class="log-card">
+          <div class="card-h"><h3>Eiga</h3><button class="link" id="valyti-zurnala">Valyti</button></div>
+          <div class="log" id="zurnalas"></div>
+        </aside>
       </div>
     </section>
 
-    <!-- CoC programos (įterptos) -->
+    <!-- PDI LAPAI -->
+    <section class="page" id="p-pdi">
+      <header class="head">
+        <div><p class="kicker">Garantija · eNEWS</p><h1>PDI lapai</h1></div>
+      </header>
+      <div class="grid g-pdi">
+        <div class="card">
+          <div class="card-h"><h3>VIN sąrašas</h3>
+            <div class="row-btns">
+              <button class="btn sm" id="pdi-excel"><svg><use href="#i-sheet"/></svg>Iš Excel</button>
+              <button class="btn sm" id="pdi-iklijuoti"><svg><use href="#i-paste"/></svg>Įklijuoti</button>
+              <button class="btn sm ghost" id="pdi-valyti"><svg><use href="#i-x"/></svg></button>
+            </div>
+          </div>
+          <textarea id="pdi-vinai" spellcheck="false" placeholder="Įklijuokite VIN – bet kaip: po vieną eilutėje, per kablelį, kartu su kitu tekstu.&#10;Pasikartojantys daromi vieną kartą."></textarea>
+          <div class="pdi-stats">
+            <div><b id="pdi-kiek">0</b><small>VIN</small></div>
+            <div><b id="pdi-kart">0</b><small>pasikartoja</small></div>
+            <div><b id="pdi-jau">0</b><small>jau atsisiųsta</small></div>
+            <div><b id="pdi-nauji" class="accent">0</b><small>bus daroma</small></div>
+          </div>
+          <div class="modes">
+            <label class="sw"><input type="checkbox" id="pdi-praleisti" checked><span></span>Praleisti jau atsisiųstus</label>
+            <label class="sw"><input type="checkbox" id="pdi-zingsniais"><span></span>Žingsniais</label>
+            <div class="spacer"></div>
+            <button class="btn primary big" id="pdi-start"><svg><use href="#i-download"/></svg>Atsisiųsti PDI lapus</button>
+          </div>
+          <div class="question slim" id="pdi-klausimas" hidden>
+            <div class="q-ico"><svg><use href="#i-bolt"/></svg></div>
+            <div class="q-t"><small>Robotas laukia jūsų</small><b id="pdi-klausimo-tekstas"></b></div>
+            <button class="btn primary" data-veiksmas="testi">Tęsti<svg><use href="#i-next"/></svg></button>
+            <button class="btn danger" data-veiksmas="stabdyti"><svg><use href="#i-stop"/></svg></button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Šiandien atsisiųsta</h3><button class="link" data-aplankas="pdi">Atidaryti aplanką</button></div>
+          <ul class="files tall" id="pdi-failai"><li class="muted">Dar nėra</li></ul>
+          <p class="muted small" id="pdi-aplankas"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- COC SANDĖLIS -->
     <section class="page frame" id="p-sandelis"><div class="frame-wrap" data-src="/coc/sandelis/"></div></section>
 
-    <!-- Nustatymai -->
+    <!-- NUSTATYMAI -->
     <section class="page" id="p-nustatymai">
-      <header class="page-head"><div><p class="eyebrow">Programa</p><h1>Nustatymai</h1></div></header>
-      <div class="grid2">
-        <div class="panel">
-          <h2>Atnaujinimas</h2>
-          <p class="muted">Atsiunčia naujausią robotą ir CoC programą. Jūsų nustatymai, Excel ir CoC sandėlio duomenys neliečiami.</p>
-          <button class="btn primary" id="atnaujinti">Atnaujinti Registratorių</button>
-          <p id="atnaujinimo-rezultatas" class="note"></p>
-        </div>
-        <div class="panel">
-          <h2>Roboto nustatymai</h2>
-          <p class="muted">Excel stulpeliai, spausdintuvai (lipnus / paprastas), naršyklė, eNEWS užrašai.</p>
-          <button class="btn" data-robotas="nustatymai"><svg><use href="#i-open"/></svg>Atidaryti roboto nustatymus</button>
-        </div>
-        <div class="panel">
-          <h2>CoC sandėlio duomenų perkėlimas</h2>
-          <ol class="steps">
-            <li>Senoje CoC sandėlio svetainėje (github.io) – <b>Atsarginė kopija → Atsisiųsti</b> (.zip).</li>
-            <li>Čia – <a href="#sandelis">CoC sandėlis</a> → <b>Atsarginė kopija → Įkelti</b> tą .zip.<br>
-                Arba, jei buvo pasirinktas duomenų aplankas – <b>Atkurti iš aplanko</b>.</li>
-          </ol>
-          <p class="muted">Registratorius laiko duomenis savo atskirame profilyje šiame kompiuteryje – todėl vieną kartą reikia perkelti.</p>
-        </div>
-        <div class="panel">
-          <h2>Aplankai</h2>
-          <div class="actions small">
-            <button class="btn ghost" data-aplankas="excel"><svg><use href="#i-folder"/></svg>Roboto Excel</button>
-            <button class="btn ghost" data-aplankas="partijos"><svg><use href="#i-folder"/></svg>Partijos</button>
-            <button class="btn ghost" data-aplankas="pdi"><svg><use href="#i-folder"/></svg>PDI lapai</button>
-            <button class="btn ghost" data-aplankas="spausdinti"><svg><use href="#i-folder"/></svg>Atsiųsti failai</button>
-            <button class="btn ghost" data-aplankas="programa"><svg><use href="#i-folder"/></svg>Programos aplankas</button>
+      <header class="head"><div><p class="kicker">Programa</p><h1>Nustatymai</h1></div></header>
+      <div class="settings">
+        <nav class="subnav" id="subnav">
+          <a data-s="bendra" class="on"><svg><use href="#i-sheet"/></svg>Excel</a>
+          <a data-s="enews"><svg><use href="#i-globe"/></svg>eNEWS</a>
+          <a data-s="spausdinimas"><svg><use href="#i-printer"/></svg>Spausdinimas</a>
+          <a data-s="uzrasai"><svg><use href="#i-text"/></svg>eNEWS užrašai</a>
+          <a data-s="duomenys"><svg><use href="#i-db"/></svg>Duomenys</a>
+          <a data-s="atnaujinimas"><svg><use href="#i-download"/></svg>Atnaujinimas</a>
+        </nav>
+        <div class="s-body">
+          <div class="s-sec on" id="s-bendra">
+            <h2>Excel</h2><p class="muted">Iš kur robotas ima mašinų sąrašą.</p>
+            <div class="set"><div><b>Excel failas</b><small id="v-excel">—</small></div>
+              <div class="ctl"><button class="btn sm" data-veiksmas="pasirinkti-excel">Pasirinkti…</button></div></div>
+            <div class="set"><div><b>Lapas</b><small>Tuščias – pirmas lapas</small></div><div class="ctl"><input data-k="EXCEL_LAPAS" class="in w-m"></div></div>
+            <h4>Stulpeliai</h4>
+            <div class="cols">
+              <label>VIN<input data-k="STULP_VIN" class="in col"></label>
+              <label>Testo kodas (3)<input data-k="STULP_KODAS" class="in w-s"></label>
+              <label>PDI data<input data-k="STULP_PDI_DATA" class="in col"></label>
+              <label>Tech. pradžia<input data-k="STULP_GARANTIJA" class="in col"></label>
+              <label>Numeris<input data-k="STULP_NUMERIS" class="in col"></label>
+              <label>Būsena<input data-k="STULP_BUSENA" class="in col"></label>
+            </div>
           </div>
-          <p class="muted" id="programos-kelias"></p>
+
+          <div class="s-sec" id="s-enews">
+            <h2>eNEWS</h2><p class="muted">Kaip robotas jungiasi ir ką įrašo.</p>
+            <div class="set"><div><b>Naršyklė</b><small>Auto – Chrome, jei nėra – Brave, tada Edge</small></div>
+              <div class="ctl"><div class="seg" data-k="NARSYKLE"><button data-v="auto">Auto</button><button data-v="chrome">Chrome</button><button data-v="brave">Brave</button><button data-v="edge">Edge</button></div></div></div>
+            <div class="set"><div><b>Rida pristatant</b><small>Įrašoma garantijos lange</small></div><div class="ctl"><input data-k="RIDA" class="in w-s"> <span class="muted">km</span></div></div>
+            <div class="set"><div><b>Kiek laukti mygtuko</b><small>Jei eNEWS lėtas – padidinkite</small></div><div class="ctl"><input data-k="LAUKTI_SEK" class="in w-s"> <span class="muted">s</span></div></div>
+            <div class="set"><div><b>Datos formatas</b><small>%d/%m/%Y → 22/09/2026</small></div><div class="ctl"><input data-k="DATOS_FORMATAS" class="in w-m"></div></div>
+            <div class="set"><div><b>Saugoti PDF ir klaidų nuotraukas</b><small>Senesni ištrinami; 0 – netrinti</small></div><div class="ctl"><input data-k="SAUGOTI_DIENU" class="in w-s"> <span class="muted">d.</span></div></div>
+            <div class="set"><div><b>PDI lapų aplankas</b><small>Tuščias – Darbalaukis\PDI lapai</small></div><div class="ctl"><input data-k="PDI_APLANKAS" class="in w-l"></div></div>
+            <div class="set"><div><b>B2B adresas</b><small>Nissan B2B portalas</small></div><div class="ctl"><input data-k="PORTALO_ADRESAS" class="in w-l"></div></div>
+            <div class="set"><div><b>B2B paskyra</b><small>Robotas pamirš prisijungimą – kitą kartą prisijungsite iš naujo</small></div>
+              <div class="ctl"><button class="btn sm" data-veiksmas="pamirsti">Pamiršti prisijungimą</button></div></div>
+          </div>
+
+          <div class="s-sec" id="s-spausdinimas">
+            <h2>Spausdinimas</h2><p class="muted">1 – garantijos sertifikatas, 2 – TP planas.</p>
+            <div class="set"><div><b>Ką spausdinti</b><small>Kuris failas ant kokio popieriaus</small></div>
+              <div class="ctl"><div class="seg" data-k="SPAUSDINIMO_PLANAS"><button data-v="1:lipnus, 2:lipnus">Tik lipnūs</button><button data-v="1:paprastas, 1:lipnus, 2:lipnus">Lipnūs + paprastas</button></div></div></div>
+            <div class="set"><div><b>Lipnaus popieriaus spausdintuvas</b><small id="st-lipnus"></small></div><div class="ctl"><select data-k="SPAUSDINTUVAS_LIPNUS" class="in w-l"></select></div></div>
+            <div class="set"><div><b>Lipnaus nuostatos</b><small>Preferences: 2-Sided → None, Paper Source → Labels, OK</small></div>
+              <div class="ctl"><button class="btn sm" data-sp="nustatyti" data-r="lipnus">Nustatyti…</button><button class="btn sm ghost" data-sp="is-naujo" data-r="lipnus">Iš naujo…</button><button class="btn sm ghost" data-sp="grazinti" data-r="lipnus" title="Grąžinti ankstesnes"><svg><use href="#i-undo"/></svg></button></div></div>
+            <div class="set"><div><b>Paprasto popieriaus spausdintuvas</b><small id="st-paprastas"></small></div><div class="ctl"><select data-k="SPAUSDINTUVAS_PAPRASTAS" class="in w-l"></select></div></div>
+            <div class="set"><div><b>Paprastą – spalvotai</b><small>Kai planas su paprastu lapu</small></div><div class="ctl"><label class="sw solo"><input type="checkbox" data-k="PAPRASTAS_SPALVOTAI"><span></span></label></div></div>
+            <div class="set"><div><b>Sustoti prieš lipnų</b><small>Paprašyti įdėti lipnų popierių</small></div><div class="ctl"><label class="sw solo"><input type="checkbox" data-k="KLAUSTI_PRIES_LIPNU"><span></span></label></div></div>
+            <div class="set"><div><b>Bandomasis lapas</b><small>Patikrinti be eNEWS</small></div>
+              <div class="ctl"><button class="btn sm" data-sp="bandomasis" data-r="lipnus">Lipnus</button><button class="btn sm" data-sp="bandomasis" data-r="paprastas">Paprastas</button></div></div>
+          </div>
+
+          <div class="s-sec" id="s-uzrasai">
+            <h2>eNEWS užrašai</h2><p class="muted">Pagal juos robotas randa mygtukus. Jei Nissan pakeis pavadinimą – pakeiskite čia. Kelias galimybes atskirkite „ | “.</p>
+            <div class="texts" id="tekstai"></div>
+            <button class="btn sm ghost" id="tekstai-atstatyti">Atstatyti numatytuosius</button>
+          </div>
+
+          <div class="s-sec" id="s-duomenys">
+            <h2>Duomenys</h2><p class="muted">Viskas laikoma šiame kompiuteryje.</p>
+            <div class="set"><div><b>CoC sandėlio perkėlimas</b><small>Senoje svetainėje – Atsarginė kopija → Atsisiųsti; čia – CoC sandėlis → Atsarginė kopija → Įkelti</small></div>
+              <div class="ctl"><a class="btn sm" href="#sandelis">Į CoC sandėlį</a></div></div>
+            <div class="set"><div><b>Aplankai</b><small id="v-aplankas"></small></div>
+              <div class="ctl wrap">
+                <button class="btn sm ghost" data-aplankas="excel">Excel</button>
+                <button class="btn sm ghost" data-aplankas="pdi">PDI lapai</button>
+                <button class="btn sm ghost" data-aplankas="spausdinti">Sertifikatai</button>
+                <button class="btn sm ghost" data-aplankas="partijos">Partijos</button>
+                <button class="btn sm ghost" data-aplankas="programa">Programa</button>
+              </div></div>
+            <div class="set"><div><b>Dokumentai → Excel (senas langas)</b><small>QA lapai ir tech. pasai → Excel</small></div>
+              <div class="ctl"><button class="btn sm ghost" data-senas="dokumentai">Atidaryti</button></div></div>
+          </div>
+
+          <div class="s-sec" id="s-atnaujinimas">
+            <h2>Atnaujinimas</h2><p class="muted">Atsiunčia naujausią versiją. Nustatymai, Excel ir CoC sandėlio duomenys neliečiami.</p>
+            <div class="set"><div><b>Versija</b><small id="v-versija">—</small></div>
+              <div class="ctl"><button class="btn primary sm" id="atnaujinti"><svg><use href="#i-download"/></svg>Atnaujinti</button></div></div>
+            <p class="note" id="atn-rez"></p>
+          </div>
         </div>
+      </div>
+      <div class="savebar" id="savebar" hidden>
+        <span>Yra neišsaugotų pakeitimų</span>
+        <button class="btn sm ghost" id="atsaukti">Atšaukti</button>
+        <button class="btn sm primary" id="issaugoti">Išsaugoti</button>
       </div>
     </section>
   </main>
 </div>
+
+<!-- Langeliai -->
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-in">
+    <div class="card-h"><h3 id="dr-title">Mašina</h3><button class="icon-btn" id="dr-x"><svg><use href="#i-x"/></svg></button></div>
+    <p class="pill" id="dr-pill"></p>
+    <p class="muted" id="dr-text"></p>
+    <div class="form">
+      <label>VIN<input id="dr-vin" class="in mono"></label>
+      <div class="three"><label>Kodas 1<input id="dr-k1" class="in mono"></label><label>Kodas 2<input id="dr-k2" class="in mono"></label><label>Kodas 3<input id="dr-k3" class="in mono"></label></div>
+      <div class="three"><label>PDI (MM.DD)<input id="dr-pdi" class="in"></label><label>Tech. (MM.DD)<input id="dr-tech" class="in"></label><label>Numeris<input id="dr-nr" class="in mono"></label></div>
+    </div>
+    <div class="row-btns"><button class="btn primary" id="dr-save"><svg><use href="#i-edit"/></svg>Išsaugoti į Excel</button></div>
+    <div class="dr-actions">
+      <button class="btn sm" data-dr="tesk"><svg><use href="#i-next"/></svg>Tęsti nuo sustojimo</button>
+      <button class="btn sm" data-dr="is-naujo"><svg><use href="#i-undo"/></svg>Daryti iš naujo</button>
+      <button class="btn sm" data-dr="spausdinti"><svg><use href="#i-printer"/></svg>Atspausdinti dar kartą</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="modal" hidden><div class="modal-in"><h3 id="md-t"></h3><div id="md-b"></div><div class="row-btns end" id="md-btns"></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./app.js"></script>
 </body>

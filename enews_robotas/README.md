@@ -15,24 +15,24 @@ Iš Excel sąrašo pats atlieka eNEWS (Nissan B2B) darbą kiekvienai naujai maš
 Jau nuspalvintų eilučių (žalių, oranžinių) robotas neliečia.
 
 
-## Registratorius – viena programa (1 etapas)
+## Registratorius – viena programa
 
 **`Registratorius.bat`** (ir nuoroda „Registratorius“ darbalaukyje, sukuriama pirmą kartą)
-atidaro vieną langą su meniu: **Šiandien**, **Mašinos (eNEWS robotas)**, **Dokumentai → Excel**,
-**PDI lapai**, **CoC sandėlis** (su pažymų generavimu), **Nustatymai**.
+atidaro vieną langą: **Šiandien**, **Mašinos**, **PDI lapai**, **CoC sandėlis**, **Nustatymai**.
 
-* Veikia tik šiame kompiuteryje ir be interneto: Python paleidžia vietinį serverį
-  `http://127.0.0.1:8765` (pasiekiamas tik iš šio kompiuterio), langas – Chrome / Edge
-  programos režimu su atskiru profiliu (`registratorius_profilis`).
-* CoC sandėlis – ta pati programa kaip svetainėje, tik iš šio kompiuterio
-  (atsiunčiama atnaujinimu į `coc_web`). CoC sandėlio duomenis iš senos svetainės perkelkite
-  vieną kartą: **Atsarginė kopija → Atsisiųsti** senoje ir **Įkelti** Registratoriuje.
-* eNEWS robotas kol kas atsidaro savo lange (mygtukais iš Registratoriaus) – kitame etape bus viduje.
-* **Nustatymai → Atnaujinti Registratorių** – atnaujina robotą ir CoC programą.
-
-Toliau: bendra mašinų bazė pagal VIN (mašinos kortelė: CoC, PDI, akumuliatorius, garantija,
-pažyma – kiekvienas žingsnis atskirai, CoC turėjimas nereiškia, kad reikia garantijos),
-roboto skiltys Registratoriaus lange, „Šiandien“ darbų sąrašas, el. pašto aplankas, ataskaitos.
+* **Mašinos** – eNEWS robotas tiesiai lange: mašinų lentelė iš Excel (filtrai, pažymėjimas),
+  Patikrinti / Pradėti / Stabdyti, režimai Žingsniais / Tik pažymėtos / Peržiūra / Bandymas,
+  „Robotas laukia jūsų – Tęsti“ juosta, gyva eiga dešinėje, ataskaita pabaigoje. Paspaudus
+  eilutę – taisymas (įrašoma į Excel), „Tęsti nuo sustojimo“, „Daryti iš naujo“, „Atspausdinti dar kartą“.
+  Bandymo režime naudojama Excel kopija – tikras failas nepaliečiamas.
+* **PDI lapai** – VIN įklijavimas arba iš Excel, skaičiai (pasikartoja, jau atsisiųsta, bus daroma),
+  šiandien atsisiųstų sąrašas.
+* **CoC sandėlis** – ta pati programa kaip svetainėje, iš šio kompiuterio (atsiunčiama į `coc_web`).
+  Duomenis iš senos svetainės perkelkite vieną kartą: Atsarginė kopija → Atsisiųsti / Įkelti.
+* **Nustatymai** – Excel ir stulpeliai, eNEWS, spausdinimas (planas, spausdintuvai, lipnaus nuostatos,
+  bandomasis lapas), eNEWS užrašai, duomenys, atnaujinimas.
+* Veikia tik šiame kompiuteryje: vietinis serveris `http://127.0.0.1:8765`, langas – Chrome / Edge
+  programos režimu su atskiru profiliu. Senas Tkinter langas (`paleisti.bat`) vis dar veikia.
 
 ## Excel
 

@@ -58,3 +58,42 @@ def test_siandien(srv, tmp_path, monkeypatch):
     with _get(srv, "/api/siandien") as a:
         d = json.loads(a.read())
     assert "excel" in d and "pdi_siandien" in d
+
+
+def _post(srv, kelias, duomenys):
+    req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}{kelias}", data=json.dumps(duomenys).encode(),
+                                 method="POST", headers={"X-Registratorius": "1", "Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req, timeout=20).read())
+
+
+def test_roboto_api_bandymo_excel(srv):
+    pytest.importorskip("playwright")
+    import netikras_enews
+    (netikras_enews.ARCH / "bandymui.xlsx").unlink(missing_ok=True)
+    with _get(srv, "/api/v/masinos?bandymas=1") as a:
+        d = json.loads(a.read())
+    assert d["excel_pavadinimas"] == "bandymui.xlsx" and len(d["eilutes"]) == 6   # tikras Excel nepaliečiamas
+    zymos = {e["eilute"]: e["zyma"] for e in d["eilutes"]}
+    assert zymos[1] == "atlikta" and zymos[5] == "blokuota" and zymos[2] == "paruosta"
+    with _get(srv, "/api/v/ivykiai?nuo=0") as a:
+        assert json.loads(a.read())["dirba"] is False
+    info = _post(srv, "/api/v/pdi_info", {"tekstas": "TESTA000000000002 TESTA000000000002 TESTA000000000003",
+                                         "bandymas": True})
+    assert info["vinai"] == ["TESTA000000000002", "TESTA000000000003"] and info["kartojasi"] == 1
+
+
+def test_nustatymu_api(srv, monkeypatch, tmp_path):
+    pytest.importorskip("playwright")
+    import nustatymai
+    monkeypatch.setattr(nustatymai, "JSON_FAILAS", tmp_path / "n.json")
+    with _get(srv, "/api/v/nustatymai") as a:
+        d = json.loads(a.read())
+    assert d["reiksmes"]["STULP_KODAS"] == ["E", "G", "I"] and "validate" in d["tekstu_pavadinimai"]
+    assert _post(srv, "/api/v/nustatymai", {"reiksmes": {"RIDA": "7", "STULP_KODAS": "E, G, I"}})["ok"]
+    assert json.loads((tmp_path / "n.json").read_text(encoding="utf-8")) == {"RIDA": "7"}
+    with pytest.raises(urllib.error.HTTPError) as e:
+        _post(srv, "/api/v/nustatymai", {"reiksmes": {"STULP_VIN": "1"}})
+    assert e.value.code == 400 and "raidė" in json.loads(e.value.read())["klaida"]
+    (tmp_path / "n.json").unlink()
+    nustatymai.perkrauti()                              # atgal į numatytuosius
+    assert nustatymai.RIDA == "5"

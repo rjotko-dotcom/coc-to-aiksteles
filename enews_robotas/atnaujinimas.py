@@ -16,7 +16,7 @@ FAILAI = [
     "netikras_enews.py", "atnaujinimas.py", "requirements.txt", "paleisti.bat", "README.md",
     "sablonas.xlsx", "bandymas/enews/hp_new.html", "bandymas/enews/pdi.html",
     "bandymas/enews/pranesimai.html", "spausdinimas.py", "eiga.py", "dokumentai.py",
-    "registratorius.py", "Registratorius.bat", "registratorius/index.html", "registratorius/app.js",
+    "registratorius.py", "valdiklis.py", "Registratorius.bat", "registratorius/index.html", "registratorius/app.js",
     "registratorius/app.css", "registratorius/ikona.ico", "registratorius/inter.woff2",
 ]
 SAKA = "ccr-44a38a81-hew5zi"

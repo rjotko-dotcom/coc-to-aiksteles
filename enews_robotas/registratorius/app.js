@@ -1,133 +1,465 @@
-// Registratoriaus langas: meniu, „Šiandien“ suvestinė, roboto paleidimas, CoC programos.
+// Registratorius: meniu, „Šiandien“, eNEWS robotas (Mašinos, PDI lapai), CoC sandėlis, nustatymai.
 const $ = (id) => document.getElementById(id);
-const PUSLAPIAI = ["siandien", "masinos", "dokumentai", "pdi", "sandelis", "nustatymai"];
+const PUSLAPIAI = ["siandien", "masinos", "pdi", "sandelis", "nustatymai"];
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const saug = {
+  get(k, d) { try { const v = localStorage.getItem(`reg.${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(`reg.${k}`, JSON.stringify(v)); } catch { /* nebūtina */ } },
+};
 
-function toast(tekstas, ms = 3200) {
+// ---------- pagalbinės ----------
+function toast(tekstas, blogai = false, ms = 3600) {
   const t = $("toast");
   t.textContent = tekstas;
-  t.classList.add("show");
-  clearTimeout(toast.laikas);
-  toast.laikas = setTimeout(() => t.classList.remove("show"), ms);
+  t.className = `toast show${blogai ? " bad" : ""}`;
+  clearTimeout(toast.l);
+  toast.l = setTimeout(() => t.classList.remove("show"), ms);
 }
 
 async function api(kelias, duomenys) {
-  const nustatymai = duomenys === undefined ? {} : {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Registratorius": "1" },
-    body: JSON.stringify(duomenys),
+  const opt = duomenys === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Registratorius": "1" }, body: JSON.stringify(duomenys),
   };
-  const ats = await fetch(`/api/${kelias}`, nustatymai);
+  const ats = await fetch(`/api/${kelias}`, opt);
   const json = await ats.json().catch(() => ({}));
   if (!ats.ok || json.ok === false) throw new Error(json.klaida || `klaida ${ats.status}`);
   return json;
 }
+const v = (veiksmas, d = {}) => api(`v/${veiksmas}`, d);
 
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function klausti(antraste, tekstas, { taip = "Tęsti", ne = "Atšaukti", pavojinga = false, trecias = null } = {}) {
+  return new Promise((resolve) => {
+    $("md-t").textContent = antraste;
+    $("md-b").innerHTML = tekstas;
+    const b = $("md-btns");
+    b.innerHTML = "";
+    const mygt = (t, cls, rez) => { const x = document.createElement("button"); x.className = `btn ${cls}`; x.textContent = t;
+      x.onclick = () => { $("modal").hidden = true; resolve(rez); }; b.appendChild(x); return x; };
+    if (ne) mygt(ne, "ghost", false);
+    if (trecias) mygt(trecias, "", "trecias");
+    mygt(taip, pavojinga ? "danger" : "primary", true).focus();
+    $("modal").hidden = false;
+  });
 }
+const pranesti = (antraste, tekstas) => klausti(antraste, tekstas, { taip: "Gerai", ne: null });
 
-// --- Navigacija (CoC programos įkeliamos vieną kartą ir lieka atmintyje) ---
-function rodyti(puslapis) {
-  if (!PUSLAPIAI.includes(puslapis)) puslapis = "siandien";
-  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === `p-${puslapis}`));
-  document.querySelectorAll(".sidebar a[data-page]").forEach((a) => a.classList.toggle("active", a.dataset.page === puslapis));
-  const remas = document.querySelector(`#p-${puslapis} .frame-wrap`);
+// ---------- navigacija ----------
+function rodyti(p) {
+  if (!PUSLAPIAI.includes(p)) p = "siandien";
+  document.querySelectorAll(".page").forEach((x) => x.classList.toggle("active", x.id === `p-${p}`));
+  document.querySelectorAll(".sidebar a[data-page]").forEach((a) => a.classList.toggle("active", a.dataset.page === p));
+  const remas = document.querySelector(`#p-${p} .frame-wrap`);
   if (remas && !remas.firstChild) {
     const f = document.createElement("iframe");
-    f.src = remas.dataset.src;
-    f.title = "CoC sandėlis";
+    f.src = remas.dataset.src; f.title = "CoC sandėlis";
     f.allow = "clipboard-read; clipboard-write; cross-origin-isolated";
     remas.appendChild(f);
   }
-  if (puslapis === "siandien") suvestine();
-  try { localStorage.setItem("registratorius.puslapis", puslapis); } catch { /* nebūtina */ }
+  if (p === "siandien") siandien();
+  if (p === "masinos") masinos();
+  if (p === "pdi") pdiInfo();
+  if (p === "nustatymai" && !nust.reiksmes) nustatymai();
+  saug.set("puslapis", p);
 }
 window.addEventListener("hashchange", () => rodyti(location.hash.slice(1)));
 
-// --- Šiandien ---
-function kortele(n, tekstas, klase = "", sub = "") {
-  return `<div class="card ${klase}"><div class="n">${esc(n)}</div><div class="t">${esc(tekstas)}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+// ---------- būsena ir įvykiai ----------
+const B = { nuo: 0, dirba: false, darbas: "", klausimas: "", zurnalas: [], dirbama: null };
+
+function zurnalas(eil) {
+  B.zurnalas.push(eil);
+  if (B.zurnalas.length > 800) B.zurnalas.shift();
+  const z = $("zurnalas");
+  const p = document.createElement("p");
+  const t = eil.tekstas.trim();
+  p.className = eil.lygis === "klaida" ? "klaida" : eil.lygis === "gerai" ? "gerai" : t.startsWith("→") ? "zingsnis" : "";
+  p.innerHTML = `<time>${esc(eil.laikas)}</time>${esc(t)}`;
+  const apacioje = z.scrollHeight - z.scrollTop - z.clientHeight < 40;
+  z.appendChild(p);
+  if (z.childElementCount > 800) z.firstChild.remove();
+  if (apacioje) z.scrollTop = z.scrollHeight;
 }
 
-async function suvestine() {
-  $("sios-dienos-data").textContent = new Date().toLocaleDateString("lt-LT", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  let d;
-  try { d = await api("siandien"); } catch (e) { $("korteles").innerHTML = kortele("—", `Nepavyko: ${e.message}`, "bad"); return; }
-  const k = [];
-  if (d.masinos) {
-    const m = d.masinos;
-    k.push(kortele(m.laukia, "laukia roboto", m.laukia ? "warn" : ""));
-    k.push(kortele(m.su_klaida, "su klaida (raudonos)", m.su_klaida ? "bad" : ""));
-    k.push(kortele(m.atlikta, "atlikta", "ok"));
-    k.push(kortele(m.kita, "atidėta (akum., kampanija…)", m.kita ? "warn" : ""));
-  } else {
-    k.push(kortele("—", d.excel_yra ? `Excel neperskaitytas: ${d.excel_klaida || ""}` : "Roboto Excel nerastas", "warn wide",
-      esc(d.excel)));
-  }
-  k.push(kortele(d.pdi_siandien ?? 0, "PDI lapų šiandien"));
-  $("korteles").innerHTML = k.join("") + (d.masinos ? `<div class="card wide"><div class="t">Roboto Excel</div><div class="sub">${esc(d.excel)}</div></div>` : "");
-  const p = d.partijos || [];
-  $("partijos").innerHTML = p.length
-    ? p.map((x) => `<li><span>${esc(x.pavadinimas)}</span><small>${esc(x.data)}</small></li>`).join("")
-    : `<li class="muted">Dar nėra – sukurkite „Dokumentai → Excel“</li>`;
+function rodytiBusena() {
+  const q = B.klausimas;
+  $("klausimas").hidden = !q; $("klausimo-tekstas").textContent = q;
+  $("pdi-klausimas").hidden = !q || B.darbas !== "pdi"; $("pdi-klausimo-tekstas").textContent = q;
+  $("b-start").hidden = B.dirba; $("b-stop").hidden = !B.dirba;
+  $("pdi-start").disabled = B.dirba;
+  const mini = $("robot-mini");
+  mini.hidden = !B.dirba;
+  $("robot-mini-t").textContent = q ? "Robotas laukia jūsų" : B.darbas === "pdi" ? "Siunčiami PDI lapai" : "Robotas dirba";
+  $("robot-mini-s").textContent = q || (B.zurnalas.at(-1)?.tekstas ?? "");
+  const pill = $("rc-pill");
+  pill.className = `pill ${B.dirba ? (q ? "warn" : "run") : ""}`;
+  pill.textContent = B.dirba ? (q ? "Laukia jūsų" : "Dirba") : "Laisvas";
+  if (B.dirba) { $("rc-line").textContent = q || "Robotas dirba eNEWS"; $("rc-sub").textContent = B.zurnalas.at(-1)?.tekstas ?? ""; }
 }
 
-// --- Mygtukai ---
-document.addEventListener("click", async (e) => {
-  const robotas = e.target.closest("[data-robotas]");
-  const aplankas = e.target.closest("[data-aplankas]");
+async function ivykiai() {
   try {
-    if (robotas) {
-      const r = await api("robotas", { skirtukas: robotas.dataset.robotas });
-      toast(r.naujas ? "Atidaromas roboto langas…" : "Roboto langas jau atidarytas – žr. užduočių juostą");
-    } else if (aplankas) {
-      await api("aplankas", { kas: aplankas.dataset.aplankas });
+    const r = await api(`v/ivykiai?nuo=${B.nuo}`);
+    let lentele = false;
+    for (const iv of r.ivykiai) {
+      B.nuo = iv.id;
+      if (iv.tipas === "log") zurnalas(iv);
+      else if (iv.tipas === "busena") { atnaujintiEilute(iv); }
+      else if (iv.tipas === "ataskaita") pranesti("Darbas baigtas", esc(iv.tekstas));
+      else if (iv.tipas === "baigta") { lentele = true; if (iv.darbas === "pdi") pdiInfo(); }
+      else if (iv.tipas === "klausimas" && iv.tekstas && document.hidden === false) { /* matosi juostoje */ }
     }
-  } catch (err) {
-    toast(`Nepavyko: ${err.message}`, 6000);
+    const buvo = B.dirba;
+    Object.assign(B, { dirba: r.dirba, darbas: r.darbas, klausimas: r.klausimas });
+    rodytiBusena();
+    if (lentele || (buvo && !r.dirba)) masinos(true);
+  } catch { /* serveris dar nepasiruošęs */ }
+  setTimeout(ivykiai, B.dirba ? 700 : 1500);
+}
+
+// ---------- Šiandien ----------
+function kpi(n, t, cls, ico) {
+  return `<div class="kpi ${cls}"><div class="k-ico"><svg><use href="#${ico}"/></svg></div><b>${esc(n)}</b><small>${esc(t)}</small></div>`;
+}
+async function siandien() {
+  const h = new Date().getHours();
+  $("pasisveikinimas").textContent = h < 11 ? "Labas rytas" : h < 18 ? "Laba diena" : "Labas vakaras";
+  $("data").textContent = new Date().toLocaleDateString("lt-LT", { weekday: "long", month: "long", day: "numeric" });
+  let d;
+  try { d = await api("siandien"); } catch (e) { $("kpis").innerHTML = kpi("—", e.message, "bad", "i-alert"); return; }
+  const m = d.masinos || { laukia: "—", su_klaida: "—", atlikta: "—", kita: "—" };
+  $("kpis").innerHTML = kpi(m.laukia, "laukia roboto", "warn", "i-clock") + kpi(m.su_klaida, "su klaida", "bad", "i-alert")
+    + kpi(m.atlikta, "garantija aktyvuota", "ok", "i-done") + kpi(d.pdi_siandien ?? 0, "PDI lapų šiandien", "info", "i-check");
+  if (!B.dirba) {
+    $("rc-line").textContent = d.masinos ? (m.laukia ? `${m.laukia} mašin. laukia` : "Viskas padaryta") : "Excel nerastas";
+    $("rc-sub").textContent = d.excel;
   }
+  const badge = $("nav-masinos");
+  badge.hidden = !(d.masinos && m.laukia); badge.textContent = m.laukia;
+  const p = d.partijos || [];
+  $("partijos").innerHTML = p.length ? p.map((x) => `<li><span>${esc(x.pavadinimas)}</span><small>${esc(x.data)}</small></li>`).join("")
+    : `<li class="muted">Dar nėra</li>`;
+  const svarbu = B.zurnalas.filter((x) => !x.tekstas.trim().startsWith("→")).slice(-7).reverse();
+  $("feed").innerHTML = svarbu.length ? svarbu.map((x) => `<li><time>${esc(x.laikas)}</time><span>${esc(x.tekstas)}</span></li>`).join("")
+    : `<li class="muted">Šiandien dar nieko</li>`;
+}
+
+// ---------- Mašinos ----------
+const M = { eilutes: [], filtras: "visos", pazymetos: new Set() };
+const ZYMOS = {
+  paruosta: ["", "Paruošta"], perspejimas: ["warn", "Verta pažiūrėti"], blokuota: ["bad", "Nebus daroma"],
+  atlikta: ["ok", "Atlikta"], akumas: ["warn", "Akumuliatorius"], klaida: ["bad", "Klaida"], nuspalvinta: ["info", "Atidėta"],
+  dirbama: ["run", "Dirbama…"],
+};
+const rezimai = () => ({ zingsniais: $("m-zingsniais").checked, bandymas: $("m-bandymas").checked, perziura: $("m-perziura").checked });
+
+async function masinos(tyliai = false) {
+  try {
+    const r = await api(`v/masinos?bandymas=${$("m-bandymas").checked ? 1 : 0}`);
+    $("excel-vardas").textContent = r.excel_pavadinimas; $("excel-kelias").textContent = r.excel;
+    M.eilutes = r.eilutes; M.klaida = r.klaida;
+    piestiLentele();
+  } catch (e) { if (!tyliai) toast(e.message, true); }
+}
+
+function grupe(e) {
+  if (e.zyma === "atlikta") return "atlikta";
+  if (["blokuota", "klaida", "akumas"].includes(e.zyma)) return "klaida";
+  if (["paruosta", "perspejimas"].includes(e.zyma)) return "paruosta";
+  return "kita";
+}
+
+function piestiLentele() {
+  const sk = { visos: M.eilutes.length, paruosta: 0, klaida: 0, atlikta: 0 };
+  M.eilutes.forEach((e) => { const g = grupe(e); if (g in sk) sk[g] += 1; });
+  for (const k in sk) $(`f-${k}`).textContent = sk[k];
+  const rodomos = M.eilutes.filter((e) => M.filtras === "visos" || grupe(e) === M.filtras);
+  const tuscia = $("tuscia");
+  if (M.klaida || !rodomos.length) {
+    tuscia.hidden = false;
+    tuscia.innerHTML = M.klaida ? `<b>${esc(M.klaida)}</b>Nustatymuose pasirinkite Excel failą arba uždarykite jį, jei atidarytas.`
+      : M.eilutes.length ? "<b>Šiame filtre mašinų nėra</b>" : "<b>Excel'yje mašinų nerasta</b>Patikrinkite stulpelius ir lapą Nustatymuose.";
+  } else tuscia.hidden = true;
+  $("lentele").innerHTML = rodomos.map((e) => {
+    const [cls, pav] = ZYMOS[e.zyma] || ["", e.zyma];
+    const sub = [e.tekstas, e.padaryta && `${e.padaryta} – bus tęsiama`].filter(Boolean).join(" · ");
+    return `<tr data-eil="${e.eilute}" class="${M.pazymetos.has(e.eilute) ? "sel" : ""}${e.zyma === "dirbama" ? " run" : ""}">
+      <td class="c-chk"><input type="checkbox" ${M.pazymetos.has(e.eilute) ? "checked" : ""}></td>
+      <td>${e.eilute}</td><td class="mono">${esc(e.vin)}</td><td class="mono">${esc(e.kodas.join("-"))}</td>
+      <td>${esc(e.pdi || "—")}</td><td>${esc(e.tech || "—")}</td><td class="mono">${esc(e.numeris)}</td>
+      <td class="st"><span class="pill ${cls}">${pav}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</td></tr>`;
+  }).join("");
+  pazymejimas();
+}
+
+function atnaujintiEilute(iv) {
+  const e = M.eilutes.find((x) => x.eilute === iv.eilute);
+  if (!e) return;
+  e.zyma = iv.zyma || "paruosta"; e.tekstas = iv.tekstas; e.padaryta = "";
+  piestiLentele();
+  const tr = document.querySelector(`tr[data-eil="${iv.eilute}"]`);
+  if (tr && iv.zyma === "dirbama") tr.scrollIntoView({ block: "nearest" });
+}
+
+function pazymejimas() {
+  const n = M.pazymetos.size;
+  $("selection").hidden = !n;
+  $("sel-kiek").textContent = `${n} pažymėta`;
+  $("chk-visi").checked = n && n === M.eilutes.length;
+}
+
+$("lentele").addEventListener("click", (ev) => {
+  const tr = ev.target.closest("tr[data-eil]");
+  if (!tr) return;
+  const eil = Number(tr.dataset.eil);
+  if (ev.target.type === "checkbox") {
+    ev.target.checked ? M.pazymetos.add(eil) : M.pazymetos.delete(eil);
+    tr.classList.toggle("sel", ev.target.checked); pazymejimas();
+  } else atvertiMasina(eil);
+});
+$("chk-visi").addEventListener("change", (ev) => {
+  M.pazymetos = ev.target.checked ? new Set(M.eilutes.map((e) => e.eilute)) : new Set();
+  piestiLentele();
+});
+$("filtrai").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-f]");
+  if (!b) return;
+  M.filtras = b.dataset.f;
+  $("filtrai").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  piestiLentele();
+});
+for (const id of ["m-zingsniais", "m-pazymetos", "m-perziura", "m-bandymas"]) {
+  $(id).checked = saug.get(id, false);
+  $(id).addEventListener("change", () => { saug.set(id, $(id).checked); if (id === "m-bandymas") { $("b-kopija").hidden = !$(id).checked; masinos(); } });
+}
+$("b-kopija").hidden = !$("m-bandymas").checked;
+$("valyti-zurnala").onclick = () => { $("zurnalas").innerHTML = ""; };
+
+// mašinos langelis
+let atvira = null;
+function atvertiMasina(eil) {
+  const e = M.eilutes.find((x) => x.eilute === eil);
+  if (!e) return;
+  atvira = e;
+  const [cls, pav] = ZYMOS[e.zyma] || ["", e.zyma];
+  $("dr-title").textContent = `${e.numeris || "Mašina"} · ${eil} eil.`;
+  $("dr-pill").className = `pill ${cls}`; $("dr-pill").textContent = pav;
+  $("dr-text").textContent = [e.tekstas, e.padaryta].filter(Boolean).join(" · ");
+  $("dr-vin").value = e.vin; [$("dr-k1").value, $("dr-k2").value, $("dr-k3").value] = e.kodas;
+  $("dr-pdi").value = e.pdi; $("dr-tech").value = e.tech; $("dr-nr").value = e.numeris;
+  $("drawer").hidden = false;
+}
+$("dr-x").onclick = () => { $("drawer").hidden = true; };
+$("drawer").addEventListener("click", (ev) => { if (ev.target.id === "drawer") $("drawer").hidden = true; });
+$("dr-save").onclick = async () => {
+  const naujos = { vin: $("dr-vin").value, kodas1: $("dr-k1").value, kodas2: $("dr-k2").value, kodas3: $("dr-k3").value,
+    pdi: $("dr-pdi").value, tech: $("dr-tech").value, numeris: $("dr-nr").value };
+  const senos = { vin: atvira.vin, kodas1: atvira.kodas[0], kodas2: atvira.kodas[1], kodas3: atvira.kodas[2],
+    pdi: atvira.pdi, tech: atvira.tech, numeris: atvira.numeris };
+  const pakeista = Object.fromEntries(Object.entries(naujos).filter(([k, x]) => x.trim().toUpperCase() !== String(senos[k]).toUpperCase()));
+  if (!Object.keys(pakeista).length) { $("drawer").hidden = true; return; }
+  try { await v("taisyti", { eilute: atvira.eilute, reiksmes: pakeista, bandymas: $("m-bandymas").checked }); toast("Išsaugota į Excel"); $("drawer").hidden = true; masinos(); }
+  catch (e) { toast(e.message, true); }
+};
+document.querySelectorAll("[data-dr]").forEach((b) => b.addEventListener("click", () => eiluciuVeiksmas(b.dataset.dr, [atvira.eilute])));
+
+async function eiluciuVeiksmas(kas, eilutes) {
+  if (!eilutes.length) return;
+  try {
+    if (kas === "tesk") {
+      await v("tesk_nuo_sustojimo", { eilutes, bandymas: $("m-bandymas").checked });
+      toast(`${eilutes.length} eil. bus tęsiamos nuo ten, kur sustojo`);
+    } else if (kas === "is-naujo") {
+      if (!await klausti("Daryti iš naujo?", `Nuo ${eilutes.length} eil. bus nuimta spalva ir robotas jas darys <b>nuo pradžių</b> (visi žingsniai).`, { taip: "Daryti iš naujo" })) return;
+      await v("is_naujo", { eilutes, bandymas: $("m-bandymas").checked });
+      toast("Spalva nuimta");
+    } else if (kas === "spausdinti") {
+      if (!await klausti("Atspausdinti dar kartą?", `Pažymėtų mašinų jau atsiųsti PDF bus atspausdinti pagal spausdinimo planą.`, { taip: "Spausdinti" })) return;
+      const r = await v("spausdinti", { eilutes, bandymas: $("m-bandymas").checked });
+      toast(`Spausdinama lapų: ${r.lapu}`);
+    }
+    $("drawer").hidden = true; M.pazymetos.clear(); masinos();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- veiksmai (data-veiksmas) ----------
+const VEIKSMAI = {
+  async pradeti() {
+    const r = rezimai();
+    const eilutes = $("m-pazymetos").checked ? [...M.pazymetos] : [];
+    if ($("m-pazymetos").checked && !eilutes.length) return toast("Pažymėkite eilutes, kurias daryti", true);
+    const paruosta = M.eilutes.filter((e) => grupe(e) === "paruosta" && e.zyma !== "blokuota" && (!eilutes.length || eilutes.includes(e.eilute))).length;
+    const kur = r.bandymas ? "BANDYMO eNEWS (be B2B)" : r.perziura ? "tikrame eNEWS PERŽIŪROS režimu – nieko neišsaugos" : "<b>TIKRAME eNEWS</b> – bus įvesta ir atspausdinta";
+    if (!await klausti("Pradėti?", `Robotas dirbs ${kur}.\nMašinų: <b>${paruosta}</b>${r.zingsniais ? "\nŽingsniais – prieš kiekvieną veiksmą lauks „Tęsti“." : ""}`, { taip: "Pradėti" })) return;
+    try { await v("pradeti", { ...r, eilutes }); toast("Robotas pradėjo – atsidarys naršyklė"); }
+    catch (e) { pranesti("Negalima pradėti", esc(e.message)); }
+  },
+  async patikra() {
+    try {
+      const r = await v("patikra", { bandymas: $("m-bandymas").checked });
+      const sar = r.aplinka.length ? `<ul>${r.aplinka.map((x) => `<li>${x.lygis === "klaida" ? "✖" : "!"} ${esc(x.tekstas)}</li>`).join("")}</ul>` : "✔ Kompiuteris paruoštas: Excel, naršyklė, spausdintuvai.";
+      pranesti(r.galima ? "Viskas paruošta" : "Yra ką sutvarkyti", `${sar}\nParuoštų mašinų: <b>${r.paruosta}</b>, su klaidomis: <b>${r.blokuota}</b>.`);
+    } catch (e) { pranesti("Patikra", esc(e.message)); }
+  },
+  testi: () => v("testi"),
+  async stabdyti() { if (await klausti("Stabdyti robotą?", "Dabartinė mašina nebus baigta ir liks nenuspalvinta – kitą kartą robotas ją tęs.", { taip: "Stabdyti", pavojinga: true })) await v("stabdyti"); },
+  async raudonos() {
+    const r = await v("raudonos", { bandymas: $("m-bandymas").checked });
+    if (!r.eilutes.length) return toast("Raudonų eilučių nėra");
+    if (await klausti("Pakartoti raudonas?", `Raudonų eilučių: <b>${r.eilutes.length}</b>. Robotas jas tęs nuo ten, kur sustojo.\n(Oranžinės – blogas akumuliatorius – lieka.)`)) eiluciuVeiksmas("tesk", r.eilutes);
+  },
+  async diagnostika() { if (await klausti("Diagnostika", "Eikite per eNEWS langus ir kiekviename spauskite „Tęsti“ – robotas išsaugos jų kopijas. Baigę – „Stabdyti“.", { taip: "Pradėti" })) v("diagnostika").catch((e) => toast(e.message, true)); },
+  tesk: () => eiluciuVeiksmas("tesk", [...M.pazymetos]),
+  "is-naujo": () => eiluciuVeiksmas("is-naujo", [...M.pazymetos]),
+  spausdinti: () => eiluciuVeiksmas("spausdinti", [...M.pazymetos]),
+  atzymeti() { M.pazymetos.clear(); piestiLentele(); },
+  async "bandymo-kopija"() { await v("bandymo_kopija"); toast("Nauja bandymo Excel kopija"); masinos(); },
+  perskaityti: () => masinos(),
+  async "atidaryti-excel"() { try { await v("atidaryti_excel", { bandymas: $("m-bandymas").checked }); toast("Pataisę – išsaugokite, uždarykite ir spauskite ↻"); } catch (e) { toast(e.message, true); } },
+  async "pasirinkti-excel"() {
+    const r = await v("pasirinkti_excel");
+    if (!r.kelias) return;
+    await v("nustatymai", { reiksmes: { EXCEL_FAILAS: r.kelias } });
+    toast("Excel pakeistas"); nust.reiksmes = null; masinos(); if (location.hash === "#nustatymai") nustatymai();
+  },
+  async pamirsti() {
+    if (!await klausti("Pamiršti B2B prisijungimą?", "Kitą kartą robotas paprašys prisijungti iš naujo – galėsite kita paskyra.", { taip: "Pamiršti", pavojinga: true })) return;
+    try { await v("pamirsti_prisijungima"); toast("Prisijungimas pamirštas"); } catch (e) { toast(e.message, true); }
+  },
+};
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-veiksmas]");
+  const a = ev.target.closest("[data-aplankas]");
+  const s = ev.target.closest("[data-senas]");
+  try {
+    if (b && VEIKSMAI[b.dataset.veiksmas]) await VEIKSMAI[b.dataset.veiksmas]();
+    else if (a) await api("aplankas", { kas: a.dataset.aplankas });
+    else if (s) { await api("robotas", { skirtukas: s.dataset.senas }); toast("Atidaromas senas langas…"); }
+  } catch (e) { toast(e.message, true); }
 });
 
-$("atnaujinti-suvestine").addEventListener("click", suvestine);
+// ---------- PDI lapai ----------
+let pdiLaikas;
+async function pdiInfo() {
+  try {
+    const r = await v("pdi_info", { tekstas: $("pdi-vinai").value, bandymas: $("m-bandymas").checked });
+    const jau = Object.keys(r.jau).length;
+    $("pdi-kiek").textContent = r.vinai.length; $("pdi-kart").textContent = r.kartojasi; $("pdi-jau").textContent = jau;
+    $("pdi-nauji").textContent = $("pdi-praleisti").checked ? r.vinai.length - jau : r.vinai.length;
+    $("pdi-failai").innerHTML = r.siandien.length ? r.siandien.map((f) => `<li><span class="mono">${esc(f.vardas)}</span><small>${esc(f.laikas)}</small></li>`).join("")
+      : `<li class="muted">Šiandien dar nieko</li>`;
+    $("pdi-aplankas").textContent = r.aplankas;
+  } catch { /* nieko */ }
+}
+$("pdi-vinai").value = saug.get("pdi-vinai", "");
+$("pdi-vinai").addEventListener("input", () => { saug.set("pdi-vinai", $("pdi-vinai").value); clearTimeout(pdiLaikas); pdiLaikas = setTimeout(pdiInfo, 300); });
+$("pdi-praleisti").addEventListener("change", pdiInfo);
+$("pdi-valyti").onclick = () => { $("pdi-vinai").value = ""; saug.set("pdi-vinai", ""); pdiInfo(); };
+$("pdi-iklijuoti").onclick = async () => {
+  try { const t = await navigator.clipboard.readText(); $("pdi-vinai").value += ($("pdi-vinai").value ? "\n" : "") + t; $("pdi-vinai").dispatchEvent(new Event("input")); }
+  catch { toast("Įklijuokite Ctrl+V į laukelį", true); }
+};
+$("pdi-excel").onclick = async () => {
+  try {
+    const r = await v("pdi_is_excel");
+    if (!r.vinai.length) return;
+    $("pdi-vinai").value += ($("pdi-vinai").value ? "\n" : "") + r.vinai.join("\n");
+    $("pdi-vinai").dispatchEvent(new Event("input")); toast(`Paimta VIN: ${r.vinai.length}`);
+  } catch (e) { toast(e.message, true); }
+};
+$("pdi-start").onclick = async () => {
+  const n = Number($("pdi-nauji").textContent);
+  if (!n) return toast("Nėra ką daryti – įklijuokite VIN", true);
+  const bandymas = $("m-bandymas").checked;
+  if (!await klausti("Atsisiųsti PDI lapus?", `${n} PDI lap. iš ${bandymas ? "BANDYMO eNEWS" : "<b>TIKRO eNEWS</b>"}.\nKiekvienam bus pažymėta VEIKIMAS ir paspausta „Išsaugoti ir spausdinti“.`, { taip: "Pradėti" })) return;
+  try {
+    await v("pdi_pradeti", { tekstas: $("pdi-vinai").value, praleisti: $("pdi-praleisti").checked, zingsniais: $("pdi-zingsniais").checked, bandymas });
+    toast("Pradėta – atsidarys naršyklė");
+  } catch (e) { pranesti("Negalima pradėti", esc(e.message)); }
+};
 
-$("atnaujinti").addEventListener("click", async () => {
-  const b = $("atnaujinti");
-  b.disabled = true;
-  b.textContent = "Atnaujinama… (gali užtrukti kelias minutes)";
-  $("atnaujinimo-rezultatas").textContent = "";
+// ---------- Nustatymai ----------
+const nust = { reiksmes: null, pradines: null };
+async function nustatymai() {
+  try {
+    const r = await api("v/nustatymai");
+    nust.reiksmes = structuredClone(r.reiksmes); nust.pradines = structuredClone(r.reiksmes); nust.info = r;
+    for (const sel of document.querySelectorAll("select[data-k]")) {
+      const dab = r.reiksmes[sel.dataset.k] || "";
+      const sar = [...new Set([...(sel.dataset.k === "SPAUSDINTUVAS_PAPRASTAS" ? [""] : []), ...r.spausdintuvai, dab])];
+      sel.innerHTML = sar.map((x) => `<option value="${esc(x)}">${esc(x || "Windows numatytasis")}</option>`).join("");
+    }
+    $("st-lipnus").textContent = r.spausdinimas.lipnus.busena; $("st-paprastas").textContent = r.spausdinimas.paprastas.busena;
+    $("tekstai").innerHTML = Object.entries(r.tekstu_pavadinimai).map(([k, pav]) => `<label>${esc(pav)}<input class="in" data-t="${k}"></label>`).join("");
+    pildyti();
+  } catch (e) { toast(e.message, true); }
+}
+function pildyti() {
+  const r = nust.reiksmes;
+  $("v-excel").textContent = r.EXCEL_FAILAS;
+  document.querySelectorAll("[data-k]").forEach((el) => {
+    const x = r[el.dataset.k];
+    if (el.classList.contains("seg")) el.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === String(x).trim()));
+    else if (el.type === "checkbox") el.checked = !!x;
+    else el.value = Array.isArray(x) ? x.join(", ") : (x ?? "");
+  });
+  document.querySelectorAll("[data-t]").forEach((el) => { el.value = r.TEKSTAI[el.dataset.t] ?? ""; });
+  pakeitimai();
+}
+function pakeitimai() { $("savebar").hidden = JSON.stringify(nust.reiksmes) === JSON.stringify(nust.pradines); }
+document.querySelector(".s-body").addEventListener("input", (ev) => {
+  const el = ev.target;
+  if (!nust.reiksmes) return;
+  if (el.dataset.k) nust.reiksmes[el.dataset.k] = el.type === "checkbox" ? el.checked : el.dataset.k === "STULP_KODAS" ? el.value.split(",").map((x) => x.trim()) : el.value;
+  if (el.dataset.t) nust.reiksmes.TEKSTAI[el.dataset.t] = el.value;
+  pakeitimai();
+});
+document.querySelector(".s-body").addEventListener("change", (ev) => ev.target.dispatchEvent(new Event("input", { bubbles: true })));
+document.querySelectorAll(".seg[data-k]").forEach((seg) => seg.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  nust.reiksmes[seg.dataset.k] = b.dataset.v;
+  seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); pakeitimai();
+}));
+$("atsaukti").onclick = () => { nust.reiksmes = structuredClone(nust.pradines); pildyti(); };
+$("issaugoti").onclick = async () => {
+  try { await v("nustatymai", { reiksmes: nust.reiksmes }); nust.pradines = structuredClone(nust.reiksmes); pakeitimai(); toast("Nustatymai išsaugoti"); }
+  catch (e) { toast(e.message, true); }
+};
+$("tekstai-atstatyti").onclick = () => { nust.reiksmes.TEKSTAI = structuredClone(nust.info.numatytieji_tekstai); pildyti(); };
+$("subnav").addEventListener("click", (ev) => {
+  const a = ev.target.closest("a[data-s]"); if (!a) return;
+  $("subnav").querySelectorAll("a").forEach((x) => x.classList.toggle("on", x === a));
+  document.querySelectorAll(".s-sec").forEach((s) => s.classList.toggle("on", s.id === `s-${a.dataset.s}`));
+});
+document.querySelectorAll("[data-sp]").forEach((b) => b.addEventListener("click", async () => {
+  const rusis = b.dataset.r;
+  try {
+    if (JSON.stringify(nust.reiksmes) !== JSON.stringify(nust.pradines)) await $("issaugoti").onclick();
+    if (b.dataset.sp === "bandomasis") {
+      if (rusis === "lipnus" && !await klausti("Bandomasis lapas", "Bus atspausdintas vienas lapas ant <b>lipnaus</b> popieriaus.", { taip: "Spausdinti" })) return;
+      await v("bandomasis", { rusis }); toast("Siunčiama spausdintuvui…");
+    } else if (b.dataset.sp === "grazinti") {
+      if (!await klausti("Grąžinti ankstesnes?", `${rusis === "lipnus" ? "Lipnaus" : "Paprasto"} spausdinimo nuostatos bus tokios, kokios buvo prieš paskutinį pakeitimą.`, { taip: "Grąžinti" })) return;
+      await v("spausdinimas_grazinti", { rusis }); toast("Grąžinta");
+    } else {
+      toast("Atsidarys spausdintuvo nuostatų langas (gali būti už šio lango)", false, 6000);
+      const r = await v("spausdinimas_nustatyti", { rusis, is_naujo: b.dataset.sp === "is-naujo" });
+      toast(r.ok ? "Nuostatos įsimintos" : "Atšaukta");
+    }
+    nustatymai();
+  } catch (e) { toast(e.message, true); }
+}));
+$("atnaujinti").onclick = async () => {
+  const b = $("atnaujinti"); b.disabled = true; $("atn-rez").textContent = "Atnaujinama… (gali užtrukti kelias minutes)";
   try {
     const r = await api("atnaujinti", {});
-    $("atnaujinimo-rezultatas").textContent = r.pakeisti.length
-      ? `Atnaujinta: ${r.pakeisti.join(", ")}\nUždarykite Registratorių ir atidarykite iš naujo.`
-      : "Jau naujausia versija.";
-  } catch (err) {
-    $("atnaujinimo-rezultatas").textContent = `Nepavyko: ${err.message}`;
-  } finally {
-    b.disabled = false;
-    b.textContent = "Atnaujinti Registratorių";
-  }
-});
+    $("atn-rez").textContent = r.pakeisti.length ? `Atnaujinta: ${r.pakeisti.join(", ")}\nUždarykite Registratorių ir atidarykite iš naujo.` : "Jau naujausia versija.";
+  } catch (e) { $("atn-rez").textContent = `Nepavyko: ${e.message}`; }
+  b.disabled = false;
+};
 
-// --- Būsena (kas 15 s – kartu ir „gyvybės ženklas“ serveriui) ---
-async function busena() {
-  const s = $("status");
-  try {
-    const i = await api("info");
-    s.className = "status ok";
-    s.querySelector("span").textContent = i.robotas_veikia ? "Robotas atidarytas" : "Veikia (be interneto)";
-    $("versija").textContent = `v${i.versija} · FAKTO auto`;
-    $("programos-kelias").textContent = i.aplankas;
-    if (!i.coc) document.querySelectorAll(".frame-wrap").forEach((w) => {
-      w.innerHTML = `<div class="panel" style="margin:32px">CoC programa dar neatsiųsta – <b>Nustatymai → Atnaujinti Registratorių</b>.</div>`;
-    });
-  } catch {
-    s.className = "status bad";
-    s.querySelector("span").textContent = "Programa nepasiekiama";
-  }
-}
-busena();
-setInterval(busena, 15000);
-
-let pradinis = location.hash.slice(1);
-if (!pradinis) { try { pradinis = localStorage.getItem("registratorius.puslapis") || ""; } catch { /* nebūtina */ } }
-rodyti(pradinis);
+// ---------- pradžia ----------
+api("info").then((i) => { $("v-versija").textContent = `Registratorius ${i.versija}`; $("v-aplankas").textContent = i.aplankas; }).catch(() => {});
+setInterval(() => api("ping").catch(() => {}), 15000);
+ivykiai();
+setInterval(() => { if (location.hash === "#siandien" || !location.hash) siandien(); }, 60000);
+rodyti(location.hash.slice(1) || saug.get("puslapis", "siandien"));
