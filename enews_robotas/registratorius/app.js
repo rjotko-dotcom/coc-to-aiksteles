@@ -20,7 +20,9 @@ async function api(kelias, duomenys) {
   const opt = duomenys === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json", "X-Registratorius": "1" }, body: JSON.stringify(duomenys),
   };
-  const ats = await fetch(`/api/${kelias}`, opt);
+  let ats;
+  try { ats = await fetch(`/api/${kelias}`, opt); }
+  catch { atsijunge(); throw new Error("Registratorius nepasiekiamas – jungiamasi iš naujo…"); }
   const json = await ats.json().catch(() => ({}));
   if (!ats.ok || json.ok === false) throw new Error(json.klaida || `klaida ${ats.status}`);
   return json;
@@ -42,6 +44,20 @@ function klausti(antraste, tekstas, { taip = "Tęsti", ne = "Atšaukti", pavojin
   });
 }
 const pranesti = (antraste, tekstas) => klausti(antraste, tekstas, { taip: "Gerai", ne: null });
+
+// ---------- ryšys su programa ----------
+let rysysLaikas = null;
+function atsijunge() {
+  if (rysysLaikas) return;
+  $("rysys").hidden = false;
+  const bandyti = async () => {
+    try {
+      const r = await fetch("/api/info", { cache: "no-store" });
+      if (r.ok) { clearInterval(rysysLaikas); rysysLaikas = null; $("rysys").hidden = true; location.reload(); }
+    } catch { /* dar neveikia */ }
+  };
+  rysysLaikas = setInterval(bandyti, 3000);
+}
 
 // ---------- navigacija ----------
 function rodyti(p) {

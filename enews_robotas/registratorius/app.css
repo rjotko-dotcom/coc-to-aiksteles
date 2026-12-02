@@ -353,3 +353,6 @@ select.in { padding-right: 8px; } select.in option { background: #16161c; }
     linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)) 0 33.33%/100% 1px no-repeat, linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)) 0 66.66%/100% 1px no-repeat; }
 .crop-zoom { display: flex; align-items: center; gap: 10px; margin: 0 8px 16px; color: var(--muted); }
 .crop-zoom input { flex: 1; accent-color: var(--accent); }
+.rysys { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0,0,0,.6); backdrop-filter: blur(4px); }
+.rysys-in { display: flex; gap: 14px; align-items: flex-start; max-width: 460px; padding: 20px 22px; border-radius: 18px; background: #16161d; border: 1px solid var(--stroke2); }
+.rysys-in .pulse { margin-top: 6px; } .rysys-in p { margin: 4px 0 0; color: var(--ink2); font-size: 13.5px; }

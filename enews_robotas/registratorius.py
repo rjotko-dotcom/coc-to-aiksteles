@@ -31,7 +31,7 @@ from pathlib import Path
 
 ARCH = Path(__file__).resolve().parent
 UOSTAS = 8765
-VERSIJA = "1.4"
+VERSIJA = "1.5"
 SASAJA = ARCH / "registratorius"
 PROFILIS = ARCH / "registratorius_profilis"
 log = logging.getLogger("registratorius")
@@ -658,16 +658,27 @@ def main() -> None:
         isjungti_sena()
     srv = paleisti_serveri()
     nuoroda_darbalaukyje()
-    if not perkrauta:
-        atidaryti_langa()
+    langas = None if perkrauta else atidaryti_langa()
     log.info("Registratorius %s veikia http://127.0.0.1:%d", VERSIJA, UOSTAS)
-    # Serveris veikia, kol langas „gyvas“ (puslapis kas 15 s siunčia /api/ping) arba dirba robotas.
+    # Serveris veikia, kol atidarytas jo langas. Langas, uždengtas kitu (pvz. Excel), gali ilgai
+    # nesiųsti „gyvybės ženklo“ – todėl pagal tylą išjungiama tik po labai ilgo laiko.
     pradzia = time.time()
+    langas_uzdarytas = None
     while not srv.isjungti.wait(5):
-        tyla = time.time() - srv.paskutinis_ping
         if robotas_veikia() or srv.atnaujinama or roboto_dirba():
             continue
-        if tyla > 90 and time.time() - pradzia > 120:
+        tyla = time.time() - srv.paskutinis_ping
+        if langas is not None and langas.poll() is not None:
+            gyvavo = time.time() - pradzia
+            if gyvavo < 15:          # naršyklė perdavė langą jau veikiančiai – sekame pagal ženklus
+                langas = None
+                continue
+            langas_uzdarytas = langas_uzdarytas or time.time()
+            # langas uždarytas: palaukiame trumpai (gal atidaromas iš naujo), tada išsijungiame
+            if time.time() - langas_uzdarytas > 20 and tyla > 20:
+                break
+            continue
+        if langas is None and tyla > 1800 and time.time() - pradzia > 120:
             break
     srv.shutdown()
     srv.server_close()
