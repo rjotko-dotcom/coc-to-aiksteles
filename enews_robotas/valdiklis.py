@@ -261,7 +261,42 @@ def masinos(bandymas: bool = False) -> dict:
             "zyma": zyma, "tekstas": tekstas, "padaryta": padaryta,
             "pastabos": [{"lygis": p.lygis, "tekstas": p.tekstas} for p in past],
         })
+    if not sarasas:
+        rez["patarimas"] = _kur_vinai(kelias)
     return rez
+
+
+def _kur_vinai(kelias: Path) -> str:
+    """Kai nustatytame lape / stulpelyje VIN nerasta – pasakome, kur jų yra (kad būtų aišku, ką pakeisti)."""
+    from excel_eiles import PANASU_I_VIN
+    from openpyxl import load_workbook
+    try:
+        wb = load_workbook(kelias, read_only=True, data_only=True)
+    except Exception as e:  # noqa: BLE001
+        return f"Nepavyko atverti failo: {e}"
+    radiniai: list[tuple[int, str, str]] = []
+    try:
+        for ws in wb.worksheets:
+            kiek: dict[int, int] = {}
+            for eil in ws.iter_rows(max_row=3000, values_only=True):
+                for i, v in enumerate(eil):
+                    if v is not None and PANASU_I_VIN.match(str(v).strip().upper()):
+                        kiek[i] = kiek.get(i, 0) + 1
+            for i, k in kiek.items():
+                from openpyxl.utils import get_column_letter
+                radiniai.append((k, ws.title, get_column_letter(i + 1)))
+        lapai = [ws.title for ws in wb.worksheets]
+    finally:
+        wb.close()
+    lapas = N.EXCEL_LAPAS or (lapai[0] if lapai else "")
+    if not radiniai:
+        return (f"Faile „{kelias.name}“ VIN numerių nerasta nė viename lape ({', '.join(lapai)}). "
+                "Gal pasirinktas ne tas Excel failas?")
+    radiniai.sort(reverse=True)
+    k, lap, st = radiniai[0]
+    return (f"Robotas ieško VIN lape „{lapas}“, stulpelyje {N.STULP_VIN}, bet ten jų nėra. "
+            f"Daugiausia VIN rasta lape „{lap}“, stulpelyje {st} ({k} vnt.) – "
+            "pakeiskite lapą / stulpelius Nustatymuose → Excel arba pasirinkite kitą failą.")
 
 
 def patikra(bandymas: bool = False) -> dict:

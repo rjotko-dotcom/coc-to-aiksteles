@@ -31,7 +31,7 @@ from pathlib import Path
 
 ARCH = Path(__file__).resolve().parent
 UOSTAS = 8765
-VERSIJA = "1.5"
+VERSIJA = "1.6"
 SASAJA = ARCH / "registratorius"
 PROFILIS = ARCH / "registratorius_profilis"
 log = logging.getLogger("registratorius")
@@ -217,6 +217,18 @@ def kopija_coc_sarasas(d: dict) -> dict:
     aplankas = kopiju_aplankas() / "coc"
     aplankas.mkdir(parents=True, exist_ok=True)
     irasai = [{k: v for k, v in r.items() if k not in ("thumb", "snippets")} for r in d.get("records") or []]
+    nuo = int(d.get("nuo") or 0)
+    if nuo > 0:  # siunčiama dalimis – prijungiame prie jau gauto
+        try:
+            ankstesni = json.loads((aplankas / "sandelis.json.dalys").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            ankstesni = []
+        irasai = ankstesni[:nuo] + irasai
+    viso = int(d.get("viso") or len(irasai))
+    if len(irasai) < viso:  # dar ne viskas – laikome tarpinį failą
+        (aplankas / "sandelis.json.dalys").write_text(json.dumps(irasai, ensure_ascii=False), encoding="utf-8")
+        return {"irasu": len(irasai), "laukiama": viso - len(irasai)}
+    (aplankas / "sandelis.json.dalys").unlink(missing_ok=True)
     turinys = json.dumps({"version": 1, "saved": dt.datetime.now().isoformat(), "settings": d.get("settings") or {},
                           "records": irasai}, ensure_ascii=False, indent=1)
     laikinas = aplankas / "sandelis.json.tmp"
@@ -480,8 +492,9 @@ class Uzklausa(SimpleHTTPRequestHandler):
             self.send_error(HTTPStatus.FORBIDDEN)
             return
         ilgis = int(self.headers.get("Content-Length") or 0)
-        if ilgis > 60_000_000:
-            self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        if ilgis > 200_000_000:
+            self.close_connection = True
+            self._json({"ok": False, "klaida": "Per didelis siunčiamas kiekis."}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
             return
         if self.path.startswith("/api/kopija/coc_pdf/"):
             try:
@@ -643,6 +656,14 @@ def main() -> None:
         sys.stderr = sys.stderr or isvestis
     logging.basicConfig(filename=str(ARCH / "registratorius.log"), level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
+    # Jei serveris „nukrenta“ – priežastis lieka žurnale (gija ar net Python lygio gedimas).
+    try:
+        import faulthandler
+        faulthandler.enable(open(ARCH / "registratorius.gedimai.log", "a", encoding="utf-8"))  # noqa: SIM115
+    except Exception:  # noqa: BLE001
+        pass
+    threading.excepthook = lambda a: log.error("Gijos klaida %s", a.thread and a.thread.name,
+                                               exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
     perkrauta = "--perkrauta" in sys.argv
     if perkrauta:
         for _ in range(60):  # laukiame, kol sena kopija atlaisvins uostą

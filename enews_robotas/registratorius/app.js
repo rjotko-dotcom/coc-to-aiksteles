@@ -340,16 +340,26 @@ async function kopija(priverstinai = false) {
     const b = await api("kopija");
     if (!priverstinai && b.paskutine.startsWith(b.siandien)) { rodytiKopija(b); return; }
     $("backup-mini-t").textContent = "Daroma kopija…";
-    const irasai = await cocIrasai();
+    // Miniatiūros (thumb) ir kiti dideli laukai kopijai nereikalingi – be jų sąrašas mažas.
+    const irasai = (await cocIrasai()).map((r) => Object.fromEntries(Object.entries(r).filter(([k, v]) =>
+      k !== "thumb" && k !== "snippets" && !(typeof v === "string" && v.length > 20000))));
     if (irasai.length) {
-      await api("kopija/coc", { records: irasai });
+      const DALIS = 200;
+      for (let i = 0; i < irasai.length; i += DALIS) {
+        await api("kopija/coc", { records: irasai.slice(i, i + DALIS), nuo: i, viso: irasai.length });
+      }
       const yra = new Set(b.coc_pdf);
+      let nepavyko = 0;
       for (const r of irasai) {
         if (yra.has(r.id)) continue;
         const baitai = await cocPdf(r.id);
         if (!baitai) continue;
-        await fetch(`/api/kopija/coc_pdf/${encodeURIComponent(r.id)}`, { method: "POST", headers: { "X-Registratorius": "1", "Content-Type": "application/pdf" }, body: baitai });
+        try {
+          const ats = await fetch(`/api/kopija/coc_pdf/${encodeURIComponent(r.id)}`, { method: "POST", headers: { "X-Registratorius": "1", "Content-Type": "application/pdf" }, body: baitai });
+          if (!ats.ok) nepavyko += 1;
+        } catch { nepavyko += 1; }
       }
+      if (nepavyko) throw new Error(`Nepavyko nukopijuoti ${nepavyko} CoC PDF – bus bandoma dar kartą.`);
     }
     rodytiKopija(await api("kopija/robotas", {}));
     if (priverstinai) toast("Atsarginė kopija padaryta");
@@ -380,7 +390,7 @@ async function masinos(tyliai = false) {
   try {
     const r = await api(`v/masinos?bandymas=${$("m-bandymas").checked ? 1 : 0}`);
     $("excel-vardas").textContent = r.excel_pavadinimas; $("excel-kelias").textContent = r.excel; $("excel-chip").title = r.excel; $("excel-menu-kelias").textContent = r.excel;
-    M.eilutes = r.eilutes; M.klaida = r.klaida;
+    M.eilutes = r.eilutes; M.klaida = r.klaida; M.patarimas = r.patarimas || "";
     piestiLentele();
     const paruosta = M.eilutes.filter((e) => ["paruosta", "perspejimas"].includes(e.zyma)).length;
     $("nav-masinos").textContent = paruosta || ""; $("nav-masinos").classList.toggle("hot", paruosta > 0);
@@ -403,7 +413,7 @@ function piestiLentele() {
   if (M.klaida || !rodomos.length) {
     tuscia.hidden = false;
     tuscia.innerHTML = M.klaida ? `<b>${esc(M.klaida)}</b>Nustatymuose pasirinkite Excel failą arba uždarykite jį, jei atidarytas.`
-      : M.eilutes.length ? "<b>Šiame filtre mašinų nėra</b>" : "<b>Excel'yje mašinų nerasta</b>Patikrinkite stulpelius ir lapą Nustatymuose.";
+      : M.eilutes.length ? "<b>Šiame filtre mašinų nėra</b>" : `<b>Excel'yje mašinų nerasta</b>${esc(M.patarimas || "Patikrinkite stulpelius ir lapą Nustatymuose.")}`;
   } else tuscia.hidden = true;
   $("lentele").innerHTML = rodomos.map((e) => {
     const [cls, pav] = ZYMOS[e.zyma] || ["", e.zyma];
