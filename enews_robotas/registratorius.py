@@ -31,7 +31,7 @@ from pathlib import Path
 
 ARCH = Path(__file__).resolve().parent
 UOSTAS = 8765
-VERSIJA = "1.6"
+VERSIJA = "1.7"
 SASAJA = ARCH / "registratorius"
 PROFILIS = ARCH / "registratorius_profilis"
 log = logging.getLogger("registratorius")
@@ -402,7 +402,7 @@ class Uzklausa(SimpleHTTPRequestHandler):
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("X-Content-Type-Options", "nosniff")
-        if self.path.startswith("/api/") or self.path.endswith((".html", "/", "sw.js", "version.js")):
+        if not self.path.startswith("/coc/") or self.path.endswith((".html", "/", "sw.js", "version.js")):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
@@ -445,6 +445,20 @@ class Uzklausa(SimpleHTTPRequestHandler):
             self.send_response(HTTPStatus.MOVED_PERMANENTLY)
             self.send_header("Location", "/coc/")
             self.end_headers()
+            return
+        if self.path.split("?")[0] in ("/", "/index.html"):
+            # Po atnaujinimo naršyklė neturi imti senų app.js / app.css iš savo atminties
+            html = (SASAJA / "index.html").read_text(encoding="utf-8")
+            for f in ("app.js", "app.css"):
+                kelias = SASAJA / f
+                if kelias.is_file():
+                    html = html.replace(f'"./{f}"', f'"./{f}?v={int(kelias.stat().st_mtime)}"')
+            kunas = html.encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(kunas)))
+            self.end_headers()
+            self.wfile.write(kunas)
             return
         if self.path.startswith("/api/"):
             self.server.paskutinis_ping = time.time()

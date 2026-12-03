@@ -60,12 +60,28 @@ def atnaujinti_coc() -> bool:
     return True
 
 
-def failu_sarasas() -> list[str]:
+def _adresas() -> str:
+    """raw.githubusercontent kelias minutes rodo seną šakos turinį – imame konkretų naujausią „commit“,
+    kad visi failai būtų iš tos pačios versijos."""
+    try:
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/rjotko-dotcom/coc-to-aiksteles/commits/{SAKA}",
+            headers={"Accept": "application/vnd.github.sha", "User-Agent": "registratorius"})
+        with urllib.request.urlopen(req, timeout=20) as ats:
+            sha = ats.read().decode().strip()
+        if len(sha) == 40 and all(c in "0123456789abcdef" for c in sha):
+            return f"https://raw.githubusercontent.com/rjotko-dotcom/coc-to-aiksteles/{sha}/enews_robotas/"
+    except Exception:  # noqa: BLE001 – tada šaka
+        pass
+    return ADRESAS
+
+
+def failu_sarasas(adresas: str = ADRESAS) -> list[str]:
     """Failų sąrašas imamas iš NAUJOS atnaujinimas.py versijos – kad nauji failai atsirastų
     iš pirmo karto (nebereikia spausti „Atnaujinti“ du kartus)."""
     import ast
     try:
-        with urllib.request.urlopen(ADRESAS + "atnaujinimas.py", timeout=30) as ats:
+        with urllib.request.urlopen(adresas + "atnaujinimas.py", timeout=30) as ats:
             medis = ast.parse(ats.read())
         for mazgas in medis.body:
             if isinstance(mazgas, ast.Assign) and any(getattr(t, "id", "") == "FAILAI" for t in mazgas.targets):
@@ -81,8 +97,9 @@ def atnaujinti() -> list[str]:
     """Grąžina pakeistų failų sąrašą. Pirma parsisiunčia viską, tik tada keičia –
     jei nutrūktų internetas, seni failai lieka sveiki."""
     nauji: dict[str, bytes] = {}
-    for f in failu_sarasas():
-        with urllib.request.urlopen(ADRESAS + f, timeout=30) as ats:
+    adresas = _adresas()
+    for f in failu_sarasas(adresas):
+        with urllib.request.urlopen(adresas + f, timeout=30) as ats:
             turinys = ats.read()
         if not turinys:
             raise RuntimeError(f"tuščias failas {f}")
