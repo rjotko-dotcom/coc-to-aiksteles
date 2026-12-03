@@ -149,3 +149,30 @@ def test_vin_kortele(srv, tmp_path, monkeypatch):
     with pytest.raises(urllib.error.HTTPError) as e:
         _get(srv, "/api/v/vin?q=12")
     assert e.value.code in (400, 500)
+
+
+def test_ivedimas_be_excel(srv, monkeypatch, tmp_path):
+    """Mašinos įvedamos lange – įrašomos į roboto Excel (sukuriamas, jei nėra), dubliai praleidžiami."""
+    pytest.importorskip("playwright")
+    import nustatymai
+    import valdiklis
+    excel = tmp_path / "naujas" / "masinos.xlsx"
+    monkeypatch.setattr(valdiklis, "_excel", lambda bandymas=False: excel)
+    r = _post(srv, "/api/v/prideti", {"eilutes": [
+        {"vin": "testa000000000011", "kodas": "TST01-1T1T01-T0001", "pdi": "9.4", "tech": "2026-09-05", "numeris": "aaa 011"},
+        {"vin": "TESTA000000000012", "kodas": "", "pdi": "", "tech": "", "numeris": ""},
+        {"vin": "TESTA000000000011"}]})
+    assert r["prideta"] == 2 and r["sukurtas"] and r["praleista"] == ["TESTA000000000011"]
+    from excel_eiles import Sarasas
+    m = Sarasas(excel, nustatymai).visos()
+    assert [x.vin for x in m] == ["TESTA000000000011", "TESTA000000000012"]
+    assert m[0].kodas == ("TST01", "1T1T01", "T0001") and m[0].numeris == "AAA011"
+    assert m[0].pdi_data.strftime("%m.%d") == "09.04" and m[0].garantija.strftime("%m.%d") == "09.05"
+    assert _post(srv, "/api/v/prideti", {"eilutes": [{"vin": "TESTA000000000013"}]})["eilutes"] == [4]
+    with pytest.raises(urllib.error.HTTPError) as e:
+        _post(srv, "/api/v/prideti", {"eilutes": [{"vin": "TESTA0000000000I3"}]})
+    assert e.value.code == 400 and "VIN" in json.loads(e.value.read())["klaida"]
+    with pytest.raises(urllib.error.HTTPError) as e:
+        _post(srv, "/api/v/prideti", {"eilutes": [{"vin": "TESTA000000000014", "pdi": "13.45"}]})
+    assert e.value.code == 400
+    assert _post(srv, "/api/v/pasiulymas", {"vin": "TESTA000000000011"})["jau_excel"] is True

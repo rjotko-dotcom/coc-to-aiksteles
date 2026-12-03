@@ -327,6 +327,8 @@ def _roboto_post(veiksmas: str, d: dict) -> dict:
         "tesk_nuo_sustojimo": lambda: {"kiek": v.nuimti_spalva(_eil(d), False, _b(d, "bandymas"))},
         "is_naujo": lambda: {"kiek": v.nuimti_spalva(_eil(d), True, _b(d, "bandymas"))},
         "raudonos": lambda: {"eilutes": v.raudonos(_b(d, "bandymas"))},
+        "prideti": lambda: v.prideti(list(d.get("eilutes") or []), _b(d, "bandymas")),
+        "pasiulymas": lambda: v.pasiulymas(str(d.get("vin", "")), _b(d, "bandymas")),
         "taisyti": lambda: v.taisyti(int(d["eilute"]), dict(d.get("reiksmes") or {}), _b(d, "bandymas")),
         "spausdinti": lambda: {"lapu": v.spausdinti_is_naujo(_eil(d), _b(d, "bandymas"))},
         "bandymo_kopija": lambda: v.nauja_bandymo_kopija(),

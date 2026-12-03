@@ -268,7 +268,7 @@ $("paieska-atidaryti").onclick = atvertiPaieska;
 $("paieska").addEventListener("click", (ev) => { if (ev.target.id === "paieska") $("paieska").hidden = true; });
 document.addEventListener("keydown", (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); atvertiPaieska(); }
-  else if (ev.key === "Escape") { $("paieska").hidden = true; $("excel-menu").hidden = true; }
+  else if (ev.key === "Escape") { $("paieska").hidden = true; $("excel-menu").hidden = true; $("ivedimas").hidden = true; }
 });
 let paieskosLaikas;
 $("paieska-q").addEventListener("input", () => { clearTimeout(paieskosLaikas); paieskosLaikas = setTimeout(ieskoti, 250); });
@@ -413,7 +413,7 @@ function piestiLentele() {
   if (M.klaida || !rodomos.length) {
     tuscia.hidden = false;
     tuscia.innerHTML = M.klaida ? `<b>${esc(M.klaida)}</b>Nustatymuose pasirinkite Excel failą arba uždarykite jį, jei atidarytas.`
-      : M.eilutes.length ? "<b>Šiame filtre mašinų nėra</b>" : `<b>Excel'yje mašinų nerasta</b>${esc(M.patarimas || "Patikrinkite stulpelius ir lapą Nustatymuose.")}`;
+      : M.eilutes.length ? "<b>Šiame filtre mašinų nėra</b>" : `<b>Excel'yje mašinų nerasta</b>${esc(M.patarimas || "Patikrinkite stulpelius ir lapą Nustatymuose.")}<div class="row-btns" style="justify-content:center;margin-top:16px"><button class="btn primary" data-veiksmas="ivesti"><svg><use href="#i-plus"/></svg>Įvesti mašinas čia</button></div>`;
   } else tuscia.hidden = true;
   $("lentele").innerHTML = rodomos.map((e) => {
     const [cls, pav] = ZYMOS[e.zyma] || ["", e.zyma];
@@ -528,6 +528,7 @@ async function eiluciuVeiksmas(kas, eilutes) {
 
 // ---------- veiksmai (data-veiksmas) ----------
 const VEIKSMAI = {
+  ivesti() { atvertiIvedima(); },
   async pradeti() {
     const r = rezimai();
     const eilutes = $("m-pazymetos").checked ? [...M.pazymetos] : [];
@@ -721,3 +722,147 @@ setInterval(cocSkaicius, 60000);
 setTimeout(() => kopija(), 8000);
 setInterval(() => kopija(), 3600000);
 rodyti(location.hash.slice(1) || saug.get("puslapis", "masinos"));
+
+
+// ---------- mašinų įvedimas be Excel ----------
+const IV = { eilutes: [] };
+const VIN17 = /^[A-HJ-NPR-Z0-9]{17}$/;
+const DATA_RE = /^(\d{1,2})[.,/-](\d{1,2})$/;
+const NR_RE = /^[A-Z]{3}\d{3}$/;
+function ivData(x) {
+  x = String(x || "").trim();
+  let m = x.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[2]}.${m[3]}`;
+  m = x.match(/^(\d{1,2})[.,/-](\d{1,2})$/); if (m) return `${m[1].padStart(2, "0")}.${m[2].padStart(2, "0")}`;
+  return x;
+}
+// Viena įklijuota eilutė (iš Excel, laiško ar mano atsiųsto teksto) → laukai.
+function ivIsskaidyti(eil) {
+  const zod = eil.toUpperCase().split(/[\t;]|\s+/).map((z) => z.replace(/[^A-Z0-9.\-/,]/g, "")).filter(Boolean);
+  const r = { vin: "", kodas: "", pdi: "", tech: "", numeris: "" };
+  const datos = [], kiti = [];
+  let kodas = [];
+  for (const z of zod) {
+    const be = z.replace(/[^A-Z0-9]/g, "");
+    if (!r.vin && be.length === 17 && VIN17.test(be)) r.vin = be;
+    else if (DATA_RE.test(z) || /^\d{4}-\d{2}-\d{2}/.test(z)) datos.push(ivData(z));
+    else if (/^[A-Z0-9]+(-[A-Z0-9]+){1,3}$/.test(z) && !kodas.length) kodas = z.split("-");
+    else if (/^[A-Z0-9]{2,12}$/.test(z) && /\d/.test(z)) kiti.push(z);
+  }
+  // Numeris – paskutinis „ABC123“ pavidalo žodis; kiti (iki 3) – testo kodo dalys.
+  const nrI = kiti.map((z) => NR_RE.test(z)).lastIndexOf(true);
+  if (nrI >= 0 && (kodas.length || kiti.length > 1 || /^[A-Z]{3}\d{3}$/.test(kiti[nrI]))) r.numeris = kiti.splice(nrI, 1)[0];
+  if (!kodas.length) kodas = kiti.slice(0, 3);
+  r.kodas = kodas.slice(0, 3).join("-"); r.pdi = datos[0] || ""; r.tech = datos[1] || "";
+  return r;
+}
+const ivTuscia = () => ({ vin: "", kodas: "", pdi: "", tech: "", numeris: "", pastaba: "", lygis: "" });
+function atvertiIvedima() {
+  if (!IV.eilutes.length) IV.eilutes = [ivTuscia()];
+  $("iv-excel").textContent = $("excel-vardas").textContent || "";
+  $("ivedimas").hidden = false;
+  ivPiesti();
+  const tuscia = [...document.querySelectorAll("#iv-eilutes input[data-k=vin]")].find((x) => !x.value);
+  (tuscia || document.querySelector("#iv-eilutes input"))?.focus();
+}
+function ivUzbaigti() {
+  const pask = IV.eilutes[IV.eilutes.length - 1];
+  if (!pask || Object.entries(pask).some(([k, x]) => !["pastaba", "lygis"].includes(k) && x)) IV.eilutes.push(ivTuscia());
+}
+function ivPiesti() {
+  ivUzbaigti();
+  $("iv-eilutes").innerHTML = IV.eilutes.map((e, i) => `<tr data-i="${i}">
+    <td>${i + 1}</td>
+    <td class="c-vin"><input class="in mono${e.vin && !VIN17.test(e.vin) ? " bad" : ""}" data-k="vin" value="${esc(e.vin)}" maxlength="20" placeholder="17 simbolių" spellcheck="false">${e.pastaba ? `<div class="pastaba ${e.lygis}">${esc(e.pastaba)}</div>` : ""}</td>
+    <td class="c-kodas"><input class="in mono" data-k="kodas" value="${esc(e.kodas)}" placeholder="XXX-XXXX-XXX" spellcheck="false"></td>
+    <td class="c-d"><input class="in" data-k="pdi" value="${esc(e.pdi)}" placeholder="MM.DD"></td>
+    <td class="c-d"><input class="in" data-k="tech" value="${esc(e.tech)}" placeholder="MM.DD"></td>
+    <td class="c-nr"><input class="in mono" data-k="numeris" value="${esc(e.numeris)}" placeholder="ABC123" spellcheck="false"></td>
+    <td>${i < IV.eilutes.length - 1 ? `<button class="icon-btn del" data-del="${i}" title="Pašalinti"><svg><use href="#i-x"/></svg></button>` : ""}</td></tr>`).join("");
+  ivKiek();
+}
+function ivKiek() {
+  const n = IV.eilutes.filter((e) => e.vin).length;
+  $("iv-kiek").textContent = n ? `Mašinų: ${n}` : "";
+  $("iv-saugoti").disabled = !n;
+}
+async function ivPasiulymas(i) {
+  const e = IV.eilutes[i];
+  if (!VIN17.test(e.vin)) return;
+  if (IV.eilutes.some((x, j) => j !== i && x.vin === e.vin)) { e.pastaba = "Šis VIN jau įvestas aukščiau"; e.lygis = "warn"; return ivAtnaujintiEil(i); }
+  try {
+    const r = await v("pasiulymas", { vin: e.vin, bandymas: $("m-bandymas").checked });
+    if (IV.eilutes[i] !== e) return;
+    const uzpildyta = [];
+    if (r.kodas?.length && !e.kodas) { e.kodas = r.kodas.join("-"); uzpildyta.push("kodas"); }
+    for (const k of ["pdi", "tech", "numeris"]) if (r[k] && !e[k]) { e[k] = r[k]; uzpildyta.push(k === "numeris" ? "numeris" : k.toUpperCase()); }
+    if (r.jau_excel) { e.pastaba = "Jau yra roboto Excel'yje – bus praleista"; e.lygis = "warn"; }
+    else if (uzpildyta.length) { e.pastaba = `Užpildyta (${uzpildyta.join(", ")}) iš: ${r.saltinis}`; e.lygis = "ok"; }
+    else if (r.pdi_lapas) { e.pastaba = "PDI lapas jau atsisiųstas"; e.lygis = ""; }
+    else { e.pastaba = ""; e.lygis = ""; }
+    ivAtnaujintiEil(i);
+  } catch { /* pasiūlymas nebūtinas */ }
+}
+function ivAtnaujintiEil(i) {
+  const aktyvus = document.activeElement;
+  const kur = aktyvus?.closest?.("#iv-eilutes tr") ? [aktyvus.closest("tr").dataset.i, aktyvus.dataset.k, aktyvus.selectionStart] : null;
+  ivPiesti();
+  if (kur) { const el = document.querySelector(`#iv-eilutes tr[data-i="${kur[0]}"] input[data-k="${kur[1]}"]`); if (el) { el.focus(); try { el.setSelectionRange(kur[2], kur[2]); } catch { /* */ } } }
+}
+$("iv-eilutes").addEventListener("input", (ev) => {
+  const el = ev.target; if (!el.dataset.k) return;
+  const i = +el.closest("tr").dataset.i; const e = IV.eilutes[i];
+  let x = el.value;
+  if (el.dataset.k === "vin" || el.dataset.k === "numeris") { x = x.toUpperCase().replace(/[^A-Z0-9]/g, ""); if (x !== el.value) { const p = el.selectionStart; el.value = x; el.setSelectionRange(p, p); } }
+  if (el.dataset.k === "kodas") x = x.toUpperCase();
+  e[el.dataset.k] = x;
+  if (el.dataset.k === "vin") {
+    el.classList.toggle("bad", x.length >= 17 && !VIN17.test(x));
+    e.pastaba = ""; e.lygis = "";
+    if (VIN17.test(x)) ivPasiulymas(i);
+  }
+  if (i === IV.eilutes.length - 1 && x) ivAtnaujintiEil(i);
+  ivKiek();
+});
+$("iv-eilutes").addEventListener("change", (ev) => {
+  const el = ev.target;
+  if (el.dataset.k === "pdi" || el.dataset.k === "tech") { const i = +el.closest("tr").dataset.i; IV.eilutes[i][el.dataset.k] = el.value = ivData(el.value); }
+});
+$("iv-eilutes").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  ev.preventDefault();
+  const tr = ev.target.closest("tr"); const kitas = tr.nextElementSibling;
+  if (ev.target.dataset.k === "numeris" || !ev.target.closest("td").nextElementSibling?.querySelector("input")) kitas?.querySelector("input")?.focus();
+  else ev.target.closest("td").nextElementSibling.querySelector("input").focus();
+});
+$("iv-eilutes").addEventListener("paste", (ev) => {
+  const tekstas = ev.clipboardData?.getData("text") || "";
+  if (!/[\n\t]/.test(tekstas.trim()) && !/[A-Z0-9]{17}.*\s/i.test(tekstas.trim())) return;  // paprastas įklijavimas į vieną langelį
+  ev.preventDefault();
+  const naujos = tekstas.split(/\r?\n/).map(ivIsskaidyti).filter((r) => r.vin);
+  if (!naujos.length) return toast("Įklijuotame tekste VIN nerasta", true);
+  const i = +ev.target.closest("tr").dataset.i;
+  const pradzia = IV.eilutes[i] && !IV.eilutes[i].vin ? i : i + 1;
+  IV.eilutes.splice(pradzia, IV.eilutes[pradzia] && !IV.eilutes[pradzia].vin ? 1 : 0, ...naujos.map((r) => ({ ...ivTuscia(), ...r })));
+  IV.eilutes = IV.eilutes.filter((e, j) => e.vin || j === IV.eilutes.length - 1);
+  ivPiesti();
+  naujos.forEach((r) => ivPasiulymas(IV.eilutes.findIndex((e) => e.vin === r.vin)));
+  toast(`Įklijuota mašinų: ${naujos.length}`);
+});
+$("iv-eilutes").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-del]"); if (!b) return;
+  IV.eilutes.splice(+b.dataset.del, 1); ivPiesti();
+});
+const ivUzdaryti = () => { $("ivedimas").hidden = true; };
+$("iv-x").onclick = ivUzdaryti; $("iv-atsaukti").onclick = ivUzdaryti;
+$("ivedimas").addEventListener("click", (ev) => { if (ev.target.id === "ivedimas") ivUzdaryti(); });
+$("iv-saugoti").onclick = async () => {
+  const eil = IV.eilutes.filter((e) => e.vin);
+  const blogi = eil.filter((e) => !VIN17.test(e.vin));
+  if (blogi.length) return toast(`Netinkamas VIN: ${blogi[0].vin} (turi būti 17 simbolių, be I, O, Q)`, true, 6000);
+  try {
+    const r = await v("prideti", { eilutes: eil.map(({ vin, kodas, pdi, tech, numeris }) => ({ vin, kodas, pdi, tech, numeris })), bandymas: $("m-bandymas").checked });
+    const dar = r.praleista.length ? ` · praleista jau esančių: ${r.praleista.length}` : "";
+    toast(`Įrašyta į Excel: ${r.prideta}${dar}${r.sukurtas ? " (sukurtas naujas failas)" : ""}`, false, 6000);
+    IV.eilutes = []; ivUzdaryti(); masinos();
+  } catch (e) { toast(e.message, true, 6000); }
+};

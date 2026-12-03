@@ -379,6 +379,114 @@ def taisyti(eilute: int, reiksmes: dict, bandymas: bool = False) -> None:
     log.info("Pataisyta %s eil.", eilute)
 
 
+_KODO_RE = re.compile(r"^[A-Z0-9]{2,12}$")
+
+
+def _sutvarkyti_nauja(e: dict) -> dict:
+    """Įvesta ranka eilutė → reikšmės Excel'iui (kodas gali būti vienas laukas „A-B-C“ arba trys)."""
+    vin = re.sub(r"[^A-Z0-9]", "", str(e.get("vin", "")).upper())
+    kodas = [str(e.get(f"kodas{i}", "")).strip().upper() for i in (1, 2, 3)]
+    if not any(kodas) and e.get("kodas"):
+        dalys = [x for x in re.split(r"[\s\-–/]+", str(e["kodas"]).strip().upper()) if x]
+        kodas = (dalys + ["", "", ""])[:3] if len(dalys) <= 3 else [dalys[0], dalys[1], "".join(dalys[2:])]
+    rez = {"vin": vin, "kodas": kodas, "numeris": re.sub(r"\s", "", str(e.get("numeris", "")).upper())}
+    for k in ("pdi", "tech"):
+        x = str(e.get(k, "")).strip().replace(",", ".").replace("/", ".").replace("-", ".")
+        pilna = re.fullmatch(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", x)
+        if pilna:
+            x = f"{pilna.group(2)}.{pilna.group(3)}"
+        if x:
+            d = menuo_diena(x, dt.date.today())
+            if d is None:
+                raise Klaida(f"{vin or 'Eilutė'}: data „{x}“ turi būti MM.DD, pvz. 09.24")
+            x = d.strftime("%m.%d")
+        rez[k] = x
+    if not robotas_vin_tinka(vin):
+        raise Klaida(f"VIN „{vin}“ netinkamas – turi būti 17 simbolių (be I, O, Q).")
+    return rez
+
+
+def robotas_vin_tinka(vin: str) -> bool:
+    from excel_eiles import VIN_RE
+    return bool(VIN_RE.match(vin))
+
+
+def prideti(eilutes: list[dict], bandymas: bool = False) -> dict:
+    """Ranka įvestos mašinos įrašomos į roboto Excel (į pirmas laisvas eilutes, į nustatytus stulpelius)."""
+    from excel_eiles import sukurti_sablona
+    from openpyxl.utils import column_index_from_string
+    naujos = [_sutvarkyti_nauja(e) for e in eilutes if str(e.get("vin", "")).strip()]
+    if not naujos:
+        raise Klaida("Nėra ką pridėti – įveskite bent vieną VIN.")
+    if dirba():
+        raise Klaida("Robotas dirba – pabandykite jam baigus.")
+    kelias = _excel(bandymas)
+    sukurtas = False
+    if not kelias.is_file():
+        kelias.parent.mkdir(parents=True, exist_ok=True)
+        sukurti_sablona(kelias, N)
+        sukurtas = True
+    elif uzrakintas(str(kelias)):
+        raise Klaida("Excel failas atidarytas – uždarykite jį ir bandykite dar kartą.")
+    s = Sarasas(kelias, N)
+    jau = {m.vin for m in s.visos()}
+    stulpeliai = [N.STULP_VIN, *N.STULP_KODAS, N.STULP_PDI_DATA, N.STULP_GARANTIJA, N.STULP_NUMERIS, N.STULP_BUSENA]
+    paskutine = 1
+    for eil in range(1, s.ws.max_row + 1):
+        if any(s.ws.cell(row=eil, column=column_index_from_string(c)).value not in (None, "") for c in stulpeliai):
+            paskutine = eil
+    prideta, praleista = [], []
+    for m in naujos:
+        if m["vin"] in jau:
+            praleista.append(m["vin"])
+            continue
+        jau.add(m["vin"])
+        paskutine += 1
+        reiksmes = [(N.STULP_VIN, m["vin"]), *zip(N.STULP_KODAS, m["kodas"]), (N.STULP_PDI_DATA, m["pdi"]),
+                    (N.STULP_GARANTIJA, m["tech"]), (N.STULP_NUMERIS, m["numeris"])]
+        for st, x in reiksmes:
+            c = s._r(st, paskutine)
+            c.number_format = "@"  # kad Excel nepaverstų 09.10 į 9.1
+            c.value = x or None
+        prideta.append(paskutine)
+    if prideta:
+        try:
+            s.issaugoti()
+        except PermissionError:
+            raise Klaida("Excel failas atidarytas – neišsaugota.") from None
+    log.info("Pridėta ranka: %d eil. (praleista jau esančių: %d)", len(prideta), len(praleista))
+    return {"prideta": len(prideta), "eilutes": prideta, "praleista": praleista, "sukurtas": sukurtas,
+            "excel": str(kelias)}
+
+
+def pasiulymas(vin: str, bandymas: bool = False) -> dict:
+    """Ką jau žinome apie VIN (ankstesnės partijos, PDI lapai) – kad nereikėtų vesti iš naujo."""
+    vin = re.sub(r"[^A-Z0-9]", "", vin.upper())
+    rez: dict = {"jau_excel": False, "pdi_lapas": False}
+    if len(vin) != 17:
+        return rez
+    kelias = _excel(bandymas)
+    try:
+        rez["jau_excel"] = kelias.is_file() and any(m.vin == vin for m in Sarasas(kelias, N).visos())
+    except Exception:  # noqa: BLE001 – atidarytas Excel ir pan.
+        pass
+    try:
+        info = vin_info(vin)
+    except Klaida:
+        return rez
+    for d in info["masinos"]:
+        if d["vin"] != vin:
+            continue
+        rez["pdi_lapas"] = bool(d["pdi"])
+        for x in d["excel"]:
+            if x["saltinis"] == "Roboto Excel":
+                continue
+            rez.update({"kodas": x["kodas"].split("-") if x["kodas"].strip("-") else [], "pdi": x["pdi"],
+                        "tech": x["tech"], "numeris": x["numeris"], "saltinis": f"{x['saltinis']} ({x['failas']})"})
+            break
+    return rez
+
+
 def spausdinti_is_naujo(eilutes: list[int], bandymas: bool = False) -> int:
     if dirba():
         raise Klaida("Robotas dirba – pabandykite jam baigus.")
