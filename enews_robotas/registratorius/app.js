@@ -420,7 +420,7 @@ function piestiLentele() {
     const sub = [e.tekstas, e.padaryta && `${e.padaryta} – bus tęsiama`].filter(Boolean).join(" · ");
     return `<tr data-eil="${e.eilute}" class="${M.pazymetos.has(e.eilute) ? "sel" : ""}${e.zyma === "dirbama" ? " run" : ""}">
       <td class="c-chk"><input type="checkbox" ${M.pazymetos.has(e.eilute) ? "checked" : ""}></td>
-      <td>${e.eilute}</td><td class="mono">${esc(e.vin)}</td><td class="mono">${esc(e.kodas.join("-"))}</td>
+      <td>${e.eilute}</td><td class="mono">${esc(e.vin)}</td><td class="mono">${e.kodas.some(Boolean) ? esc(e.kodas.join("-")) : "—"}</td>
       <td>${esc(e.pdi || "—")}</td><td>${esc(e.tech || "—")}</td><td class="mono">${esc(e.numeris)}</td>
       <td class="st"><span class="pill ${cls}">${pav}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</td></tr>`;
   }).join("");

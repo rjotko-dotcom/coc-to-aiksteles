@@ -2077,6 +2077,35 @@ function fitRows() {
   wrap.style.height = `${count * height}px`;
 }
 
+/** Pelės ratukas sąraše – po vieną pilną eilutę; po slinkimo juosta – prilyginama prie artimiausios eilutės. */
+(() => {
+  const wrap = document.querySelector(".rows-wrap");
+  const desk = () => window.matchMedia("(min-width: 1100px)").matches;
+  const rowH = () => $("rows").querySelector(".lrow")?.getBoundingClientRect().height || 0;
+  let target = null, kaupta = 0, laikas = 0;
+  wrap.addEventListener("wheel", (event) => {
+    const h = rowH();
+    if (!desk() || !h || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    kaupta += event.deltaMode === 1 ? event.deltaY * 40 : event.deltaY;
+    if (Math.abs(kaupta) < 30) return;
+    const zingsniai = Math.max(1, Math.min(3, Math.round(Math.abs(kaupta) / 100))) * Math.sign(kaupta);
+    kaupta = 0;
+    const max = wrap.scrollHeight - wrap.clientHeight;
+    const nuo = target ?? Math.round(wrap.scrollTop / h) * h;
+    target = Math.max(0, Math.min(max, nuo + zingsniai * h));
+    wrap.scrollTo({ top: target, behavior: reduceMotion() ? "auto" : "smooth" });
+    clearTimeout(laikas); laikas = setTimeout(() => { target = null; }, 260);
+  }, { passive: false });
+  wrap.addEventListener("scrollend", () => {
+    const h = rowH();
+    if (!desk() || !h || target !== null) return;
+    const max = wrap.scrollHeight - wrap.clientHeight;
+    const arti = Math.min(max, Math.round(wrap.scrollTop / h) * h);
+    if (Math.abs(arti - wrap.scrollTop) > 1 && wrap.scrollTop < max - 1) wrap.scrollTo({ top: arti, behavior: "smooth" });
+  });
+})();
+
 // Kai pasikeičia laisva vieta (paieškos atsakymas, filtrai, lango dydis) – perskaičiuojama.
 new ResizeObserver(() => requestAnimationFrame(fitRows)).observe($("list"));
 

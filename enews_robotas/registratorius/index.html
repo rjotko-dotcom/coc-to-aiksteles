@@ -40,6 +40,9 @@
     <symbol id="i-paste" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-nav-coc" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-nav-car" viewBox="0 0 24 24"><path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.65 5H8.4a2 2 0 0 0-1.9 1.26L5 10 3 8"/><rect x="3" y="10" width="18" height="8" rx="2"/><path d="M7 14h.01M17 14h.01M5 18v2M19 18v2"/></symbol>
+    <symbol id="i-nav-pdi" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
   </defs>
@@ -54,10 +57,10 @@
     </a>
     <button class="search" id="paieska-atidaryti"><svg><use href="#i-search"/></svg><span>Ieškoti VIN ar numerio</span><kbd>Ctrl K</kbd></button>
     <nav>
-      <a href="#sandelis" data-page="sandelis"><span class="ico"><svg><use href="#i-box"/></svg></span>CoC<span class="count" id="nav-coc"></span></a>
+      <a href="#sandelis" data-page="sandelis"><span class="ico"><svg><use href="#i-nav-coc"/></svg></span>CoC<span class="count" id="nav-coc"></span></a>
       <p class="nav-group">Garantija</p>
-      <a href="#masinos" data-page="masinos"><span class="ico"><svg><use href="#i-car"/></svg></span>Mašinos<span class="count" id="nav-masinos"></span></a>
-      <a href="#pdi" data-page="pdi"><span class="ico"><svg><use href="#i-check"/></svg></span>PDI lapai<span class="count" id="nav-pdi"></span></a>
+      <a href="#masinos" data-page="masinos"><span class="ico"><svg><use href="#i-nav-car"/></svg></span>Mašinos<span class="count" id="nav-masinos"></span></a>
+      <a href="#pdi" data-page="pdi"><span class="ico"><svg><use href="#i-nav-pdi"/></svg></span>PDI lapai<span class="count" id="nav-pdi"></span></a>
     </nav>
     <div class="backup-mini" id="backup-mini" title="Atsarginė kopija"><svg><use href="#i-shield"/></svg><span id="backup-mini-t">Kopija…</span></div>
     <div class="robot-mini" id="robot-mini" hidden>

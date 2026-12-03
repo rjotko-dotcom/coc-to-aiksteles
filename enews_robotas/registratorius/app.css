@@ -87,7 +87,7 @@ kbd { font: 10.5px var(--sans); color: var(--muted); border: 1px solid var(--str
 .robot-mini { margin-top: 8px !important; }
 .sidebar a:hover { background: var(--glass2); color: var(--ink); }
 .sidebar a .ico { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: rgba(255,255,255,.04); }
-.sidebar a .ico svg { width: 16px; height: 16px; }
+.sidebar a .ico svg { width: 17px; height: 17px; stroke-width: 1.75; }
 .sidebar a.active { background: rgba(255,255,255,.08); color: #fff; }
 .sidebar a.active .ico { background: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(229,25,63,.35); }
 .badge { margin-left: auto; min-width: 22px; padding: 0 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 600; text-align: center; line-height: 20px; }
@@ -215,7 +215,11 @@ h4 { margin: 22px 0 10px; font-size: 13px; color: var(--ink2); font-weight: 600;
 .sw input:checked + span::after { transform: translateX(14px); }
 .selection { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border-radius: 14px; background: var(--info-bg); border: 1px solid rgba(147,197,253,.25); }
 .selection b { margin-right: 6px; font-size: 13px; color: var(--info); }
-.work { display: grid; grid-template-columns: 1fr 340px; gap: 14px; height: calc(100vh - 170px); min-height: 360px; }
+.work { display: grid; grid-template-columns: 1fr 340px; gap: 14px; flex: 1 1 auto; min-height: 300px; }
+/* Mašinų puslapis – stulpelis: atsiradus pažymėjimo juostai lentelė susispaudžia, o ne nukerpama apačioje */
+#p-masinos.active { display: flex; flex-direction: column; overflow: hidden; }
+#p-masinos > * { flex: none; }
+#p-masinos > .work { flex: 1 1 auto; }
 .table-card, .log-card { background: var(--glass); border: 1px solid var(--stroke); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column; }
 .table-wrap { overflow: auto; flex: 1; position: relative; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -314,7 +318,7 @@ select.in { padding-right: 8px; } select.in option { background: #16161c; }
 .toast.show { opacity: 1; transform: none; }
 .toast.bad { border-color: rgba(248,113,113,.45); }
 
-@media (max-width: 1200px) { .work { grid-template-columns: 1fr; height: auto; } .table-card { max-height: 60vh; } .log-card { height: 260px; } .g-today, .g-pdi { grid-template-columns: 1fr; height: auto; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 1200px) { #p-masinos.active { display: block; overflow: auto; } .work { grid-template-columns: 1fr; height: auto; } .table-card { max-height: 60vh; } .log-card { height: 260px; } .g-today, .g-pdi { grid-template-columns: 1fr; height: auto; } .kpis { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 860px) { .app { grid-template-columns: 70px 1fr; } .sidebar a { font-size: 0; justify-content: center; padding: 6px; } .who, .nav-group, .count, .robot-mini div, .search span, .search kbd, .backup-mini span, .gear { display: none; } .settings { grid-template-columns: 1fr; } .cols, .texts { grid-template-columns: 1fr 1fr; } }
 .help { margin: 0; padding-left: 20px; color: var(--ink2); } .help li { margin-bottom: 12px; line-height: 1.6; } .help b { color: #fff; }
 
