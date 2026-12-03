@@ -389,6 +389,11 @@ def _sutvarkyti_nauja(e: dict) -> dict:
     if not any(kodas) and e.get("kodas"):
         dalys = [x for x in re.split(r"[\s\-–/]+", str(e["kodas"]).strip().upper()) if x]
         kodas = (dalys + ["", "", ""])[:3] if len(dalys) <= 3 else [dalys[0], dalys[1], "".join(dalys[2:])]
+    if any(kodas):
+        be = "".join(re.sub(r"[^A-Z0-9]", "", x) for x in kodas)
+        if len(be) != 16:
+            raise Klaida(f"{vin}: testo kodas turi būti 5-6-5 simboliai (dabar „{'-'.join(kodas)}“)")
+        kodas = [be[:5], be[5:11], be[11:]]
     rez = {"vin": vin, "kodas": kodas, "numeris": re.sub(r"\s", "", str(e.get("numeris", "")).upper())}
     for k in ("pdi", "tech"):
         x = str(e.get(k, "")).strip().replace(",", ".").replace("/", ".").replace("-", ".")

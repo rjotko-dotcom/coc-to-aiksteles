@@ -721,7 +721,7 @@ cocSkaicius();
 setInterval(cocSkaicius, 60000);
 setTimeout(() => kopija(), 8000);
 setInterval(() => kopija(), 3600000);
-rodyti(location.hash.slice(1) || saug.get("puslapis", "masinos"));
+rodyti(location.hash.slice(1) || "sandelis");  // atidarius programą – iškart CoC
 
 
 // ---------- mašinų įvedimas be Excel ----------
@@ -752,9 +752,16 @@ function ivIsskaidyti(eil) {
   const nrI = kiti.map((z) => NR_RE.test(z)).lastIndexOf(true);
   if (nrI >= 0 && (kodas.length || kiti.length > 1 || /^[A-Z]{3}\d{3}$/.test(kiti[nrI]))) r.numeris = kiti.splice(nrI, 1)[0];
   if (!kodas.length) kodas = kiti.slice(0, 3);
-  r.kodas = kodas.slice(0, 3).join("-"); r.pdi = datos[0] || ""; r.tech = datos[1] || "";
+  r.kodas = kodoKauke(kodas.join("")); r.pdi = datos[0] || ""; r.tech = datos[1] || "";
   return r;
 }
+// Akumuliatoriaus (Midtronics) kodas visada 5-6-5 simboliai – brūkšneliai dedami patys.
+const KODO_DALYS = [5, 6, 5];
+function kodoKauke(x) {
+  const be = String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+  return [be.slice(0, 5), be.slice(5, 11), be.slice(11, 16)].filter(Boolean).join("-");
+}
+const kodasGeras = (x) => !x || /^[A-Z0-9]{5}-[A-Z0-9]{6}-[A-Z0-9]{5}$/.test(x);
 const ivTuscia = () => ({ vin: "", kodas: "", pdi: "", tech: "", numeris: "", pastaba: "", lygis: "" });
 function atvertiIvedima() {
   if (!IV.eilutes.length) IV.eilutes = [ivTuscia()];
@@ -773,7 +780,7 @@ function ivPiesti() {
   $("iv-eilutes").innerHTML = IV.eilutes.map((e, i) => `<tr data-i="${i}">
     <td>${i + 1}</td>
     <td class="c-vin"><input class="in mono${e.vin && !VIN17.test(e.vin) ? " bad" : ""}" data-k="vin" value="${esc(e.vin)}" maxlength="20" placeholder="17 simbolių" spellcheck="false">${e.pastaba ? `<div class="pastaba ${e.lygis}">${esc(e.pastaba)}</div>` : ""}</td>
-    <td class="c-kodas"><input class="in mono" data-k="kodas" value="${esc(e.kodas)}" placeholder="XXX-XXXX-XXX" spellcheck="false"></td>
+    <td class="c-kodas"><input class="in mono${kodasGeras(e.kodas) ? "" : " bad"}" data-k="kodas" value="${esc(e.kodas)}" maxlength="18" placeholder="XXXXX-XXXXXX-XXXXX" spellcheck="false"></td>
     <td class="c-d"><input class="in" data-k="pdi" value="${esc(e.pdi)}" placeholder="MM.DD"></td>
     <td class="c-d"><input class="in" data-k="tech" value="${esc(e.tech)}" placeholder="MM.DD"></td>
     <td class="c-nr"><input class="in mono" data-k="numeris" value="${esc(e.numeris)}" placeholder="ABC123" spellcheck="false"></td>
@@ -813,7 +820,16 @@ $("iv-eilutes").addEventListener("input", (ev) => {
   const i = +el.closest("tr").dataset.i; const e = IV.eilutes[i];
   let x = el.value;
   if (el.dataset.k === "vin" || el.dataset.k === "numeris") { x = x.toUpperCase().replace(/[^A-Z0-9]/g, ""); if (x !== el.value) { const p = el.selectionStart; el.value = x; el.setSelectionRange(p, p); } }
-  if (el.dataset.k === "kodas") x = x.toUpperCase();
+  if (el.dataset.k === "kodas") {
+    const pries = el.value.slice(0, el.selectionStart).replace(/[^A-Z0-9]/gi, "").length;
+    x = kodoKauke(x);
+    if (x !== el.value) {
+      el.value = x;
+      let p = 0, n = 0; while (p < x.length && n < pries) { if (x[p] !== "-") n += 1; p += 1; }
+      if (x[p] === "-" && n === pries && ev.inputType !== "deleteContentBackward") p += 1;
+      el.setSelectionRange(p, p);
+    }
+  }
   e[el.dataset.k] = x;
   if (el.dataset.k === "vin") {
     el.classList.toggle("bad", x.length >= 17 && !VIN17.test(x));
@@ -825,6 +841,7 @@ $("iv-eilutes").addEventListener("input", (ev) => {
 });
 $("iv-eilutes").addEventListener("change", (ev) => {
   const el = ev.target;
+  if (el.dataset.k === "kodas") el.classList.toggle("bad", !kodasGeras(el.value));
   if (el.dataset.k === "pdi" || el.dataset.k === "tech") { const i = +el.closest("tr").dataset.i; IV.eilutes[i][el.dataset.k] = el.value = ivData(el.value); }
 });
 $("iv-eilutes").addEventListener("keydown", (ev) => {
@@ -859,6 +876,8 @@ $("iv-saugoti").onclick = async () => {
   const eil = IV.eilutes.filter((e) => e.vin);
   const blogi = eil.filter((e) => !VIN17.test(e.vin));
   if (blogi.length) return toast(`Netinkamas VIN: ${blogi[0].vin} (turi būti 17 simbolių, be I, O, Q)`, true, 6000);
+  const blogiKodai = eil.filter((e) => !kodasGeras(e.kodas));
+  if (blogiKodai.length) return toast(`${blogiKodai[0].vin}: testo kodas turi būti 5-6-5 simboliai (dabar „${blogiKodai[0].kodas}“)`, true, 6000);
   try {
     const r = await v("prideti", { eilutes: eil.map(({ vin, kodas, pdi, tech, numeris }) => ({ vin, kodas, pdi, tech, numeris })), bandymas: $("m-bandymas").checked });
     const dar = r.praleista.length ? ` · praleista jau esančių: ${r.praleista.length}` : "";
@@ -866,3 +885,16 @@ $("iv-saugoti").onclick = async () => {
     IV.eilutes = []; ivUzdaryti(); masinos();
   } catch (e) { toast(e.message, true, 6000); }
 };
+
+// Taisymo langelyje: kodo dalys po 5-6-5, užpildžius pereinama į kitą; įklijavus visą kodą – išskaidoma.
+["dr-k1", "dr-k2", "dr-k3"].forEach((id, i, visi) => {
+  $(id).addEventListener("input", (ev) => {
+    const el = ev.target;
+    const be = el.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (be.length > KODO_DALYS[i] && i === 0 && be.length >= 16) {
+      const k = kodoKauke(be).split("-"); visi.forEach((x, j) => { $(x).value = k[j] || ""; }); $("dr-k3").focus(); return;
+    }
+    el.value = be.slice(0, KODO_DALYS[i]);
+    if (el.value.length === KODO_DALYS[i] && i < 2 && ev.inputType !== "deleteContentBackward") $(visi[i + 1]).focus();
+  });
+});

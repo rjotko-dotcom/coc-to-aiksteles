@@ -176,3 +176,13 @@ def test_ivedimas_be_excel(srv, monkeypatch, tmp_path):
         _post(srv, "/api/v/prideti", {"eilutes": [{"vin": "TESTA000000000014", "pdi": "13.45"}]})
     assert e.value.code == 400
     assert _post(srv, "/api/v/pasiulymas", {"vin": "TESTA000000000011"})["jau_excel"] is True
+
+
+def test_ivedimas_kodas_5_6_5(srv, monkeypatch, tmp_path):
+    pytest.importorskip("playwright")
+    import valdiklis
+    monkeypatch.setattr(valdiklis, "_excel", lambda bandymas=False: tmp_path / "m.xlsx")
+    assert _post(srv, "/api/v/prideti", {"eilutes": [{"vin": "TESTA000000000031", "kodas": "TST011T1T01T0001"}]})["prideta"] == 1
+    with pytest.raises(urllib.error.HTTPError) as e:
+        _post(srv, "/api/v/prideti", {"eilutes": [{"vin": "TESTA000000000032", "kodas": "TST01-1T1T0-T0001"}]})
+    assert "5-6-5" in json.loads(e.value.read())["klaida"]
