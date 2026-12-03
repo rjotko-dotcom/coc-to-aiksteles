@@ -373,3 +373,7 @@ select.in { padding-right: 8px; } select.in option { background: #16161c; }
 .ived .pastaba.warn { color: #f5c26b; } .ived .pastaba.ok { color: #6fd39a; }
 .ived .del { opacity: .5; } .ived tr:hover .del { opacity: 1; }
 .ived-in .row-btns { align-items: center; }
+
+.spausd-mini { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.spausd-mini > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.seg.sm button { padding: 4px 10px; font-size: 12.5px; }

@@ -103,10 +103,12 @@
         <button class="btn primary" id="b-start" data-veiksmas="pradeti"><svg><use href="#i-play"/></svg>Pradėti</button>
       </div>
       <div class="modes">
-        <label class="sw"><input type="checkbox" id="m-zingsniais"><span></span>Žingsniais</label>
-        <label class="sw"><input type="checkbox" id="m-pazymetos"><span></span>Tik pažymėtos</label>
-        <label class="sw"><input type="checkbox" id="m-perziura"><span></span>Peržiūra <em>(nieko neišsaugo)</em></label>
-        <label class="sw"><input type="checkbox" id="m-bandymas"><span></span>Bandymas <em>(be B2B)</em></label>
+        <label class="sw" title="Robotas sustoja prieš kiekvieną veiksmą ir laukia, kol paspausite „Tęsti“ – kad matytumėte, ką jis daro"><input type="checkbox" id="m-zingsniais"><span></span>Žingsniais</label>
+        <label class="sw" title="Robotas darys tik sąraše varnele pažymėtas mašinas"><input type="checkbox" id="m-pazymetos"><span></span>Tik pažymėtos</label>
+        <label class="sw" hidden><input type="checkbox" id="m-perziura"><span></span>Peržiūra</label>
+        <label class="sw" hidden><input type="checkbox" id="m-bandymas"><span></span>Bandymas</label>
+        <div class="spausd-mini" title="Kas spausdinama kiekvienai mašinai"><svg><use href="#i-printer"/></svg>
+          <div class="seg sm" id="m-spausd"><button data-v="1:lipnus, 2:lipnus">Tik lipnūs</button><button data-v="1:paprastas, 1:lipnus, 2:lipnus">Lipnūs + paprastas</button></div></div>
         <div class="spacer"></div>
         <button class="link" data-veiksmas="raudonos">Pakartoti raudonas</button>
         <button class="link" data-veiksmas="diagnostika">Diagnostika</button>

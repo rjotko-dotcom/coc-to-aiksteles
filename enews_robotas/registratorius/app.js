@@ -464,7 +464,8 @@ $("filtrai").addEventListener("click", (ev) => {
   piestiLentele();
 });
 for (const id of ["m-zingsniais", "m-pazymetos", "m-perziura", "m-bandymas"]) {
-  $(id).checked = saug.get(id, false);
+  // Peržiūra ir Bandymas paslėpti – visada išjungti (kad neliktų įjungti nematomai)
+  $(id).checked = ["m-perziura", "m-bandymas"].includes(id) ? false : saug.get(id, false);
   $(id).addEventListener("change", () => { saug.set(id, $(id).checked); if (id === "m-bandymas") { $("b-kopija").hidden = !$(id).checked; masinos(); } });
 }
 $("b-kopija").hidden = !$("m-bandymas").checked;
@@ -669,7 +670,7 @@ document.querySelectorAll(".seg[data-k]").forEach((seg) => seg.addEventListener(
 }));
 $("atsaukti").onclick = () => { nust.reiksmes = structuredClone(nust.pradines); pildyti(); };
 $("issaugoti").onclick = async () => {
-  try { await v("nustatymai", { reiksmes: nust.reiksmes }); nust.pradines = structuredClone(nust.reiksmes); pakeitimai(); toast("Nustatymai išsaugoti"); }
+  try { await v("nustatymai", { reiksmes: nust.reiksmes }); nust.pradines = structuredClone(nust.reiksmes); pakeitimai(); spausdRodyti(nust.reiksmes.SPAUSDINIMO_PLANAS); toast("Nustatymai išsaugoti"); }
   catch (e) { toast(e.message, true); }
 };
 $("tekstai-atstatyti").onclick = () => { nust.reiksmes.TEKSTAI = structuredClone(nust.info.numatytieji_tekstai); pildyti(); };
@@ -897,4 +898,20 @@ $("iv-saugoti").onclick = async () => {
     el.value = be.slice(0, KODO_DALYS[i]);
     if (el.value.length === KODO_DALYS[i] && i < 2 && ev.inputType !== "deleteContentBackward") $(visi[i + 1]).focus();
   });
+});
+
+// Spausdinimo planas tiesiai Mašinų puslapyje (tas pats nustatymas kaip Nustatymai → Spausdinimas)
+function spausdRodyti(planas) {
+  const n = String(planas || "").replace(/\s/g, "").toLowerCase();
+  $("m-spausd").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v.replace(/\s/g, "") === n));
+}
+api("v/nustatymai").then((d) => spausdRodyti(d.reiksmes?.SPAUSDINIMO_PLANAS)).catch(() => {});
+$("m-spausd").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button"); if (!b || b.classList.contains("on")) return;
+  try {
+    await v("nustatymai", { reiksmes: { SPAUSDINIMO_PLANAS: b.dataset.v } });
+    spausdRodyti(b.dataset.v);
+    if (nust.reiksmes) { nust.reiksmes.SPAUSDINIMO_PLANAS = b.dataset.v; if (nust.pradines) nust.pradines.SPAUSDINIMO_PLANAS = b.dataset.v; pildyti(); }
+    toast(`Spausdinama: ${b.textContent}`);
+  } catch (e) { toast(e.message, true); }
 });
